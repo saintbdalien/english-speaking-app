@@ -45,4 +45,4 @@
 - Точная модель списаний, правила продления/cancel и география распространения.
 - Порог достаточного retention и допустимая себестоимость до выхода на платную аудиторию.
 
-Требования: [MVP](mvp-requirements.md). Сценарии: [UX flows](ux-flows.md). Эксперимент: [validation plan](validation-plan.md). Проверки: [QA matrix](../quality/test-matrix.md).
+Требования: [MVP](mvp-requirements.md). Сценарии: [UX flows](ux-flows.md). Эксперимент: [протокол T001](validation-plan.md). Проверки: [QA matrix](../quality/test-matrix.md).
