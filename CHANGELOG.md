@@ -1,7 +1,8 @@
 # Changelog
 
 ## Unreleased
-- Следующие этапы: bootstrap API, Telegram pilot; затем KMP spike и мобильный alpha.
+- [T002](backlog/T002.md) — FastAPI, PostgreSQL jobs, миграция 001, отдельный worker и проект OpenAPI. В [CI](https://github.com/saintbdalien/english-speaking-app/actions/runs/51954807752) прошли 8 тестов. При сверке с мобильной командой согласованы пути и коды успеха 23 операций для прототипа. Схемы сессий и авторизации предстоит дополнить перед интеграцией.
+- [T009](backlog/T009.md) — общий экран Compose Multiplatform, адаптеры Android/iOS и нативные хосты. Пройдены [сборки и общие тесты](https://github.com/saintbdalien/english-speaking-app/actions/runs/51955552682). На Android 16 AVD и iPhone Simulator подтверждены запуск и название платформы. Команды приведены в [mobile/README.md](mobile/README.md).
 
 ## v0.0.1 — 2026-12-24
 - Исходные требования, продуктовые сценарии и этапы валидации.
