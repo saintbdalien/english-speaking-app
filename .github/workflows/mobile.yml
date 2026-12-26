@@ -55,3 +55,29 @@ jobs:
           xcodebuild -project iosApp/TutorApp.xcodeproj -scheme TutorApp
           -configuration Debug -destination 'generic/platform=iOS Simulator'
           -derivedDataPath build/ios ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+      - name: Launch shared screen on iPhone simulator
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(item["udid"] for runtime, items in devices.items()
+                     if ".iOS-" in runtime for item in items
+                     if item["name"].startswith("iPhone") and item["state"] == "Shutdown"))
+          ')
+          xcrun simctl bootstatus "$device" -b
+          trap 'xcrun simctl shutdown "$device"' EXIT
+          xcrun simctl install "$device" build/ios/Build/Products/Debug-iphonesimulator/TutorApp.app
+          launch=$(xcrun simctl launch "$device" app.engtutor.ios)
+          echo "$launch"
+          sleep 6
+          kill -0 "${launch##* }"
+          xcrun simctl io "$device" screenshot build/ios-smoke.png
+          xcrun swift iosApp/VerifyScreen.swift build/ios-smoke.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-smoke
+          path: mobile/build/ios-smoke.png
+          if-no-files-found: warn
