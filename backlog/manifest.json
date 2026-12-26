@@ -1,0 +1,231 @@
+[
+  {
+    "id": "T001",
+    "owner": "product",
+    "depends_on": [],
+    "target_version": "0.1.0-bot.1",
+    "title": "Зафиксировать пилотный протокол",
+    "status": "todo"
+  },
+  {
+    "id": "T002",
+    "owner": "backend",
+    "depends_on": [],
+    "target_version": "0.1.0-bot.1",
+    "title": "Bootstrap FastAPI и контракт",
+    "status": "todo"
+  },
+  {
+    "id": "T003",
+    "owner": "ai-bot",
+    "depends_on": [
+      "T002"
+    ],
+    "target_version": "0.1.0-bot.1",
+    "title": "Benchmark и AI ports",
+    "status": "todo"
+  },
+  {
+    "id": "T004",
+    "owner": "backend",
+    "depends_on": [
+      "T002",
+      "T003"
+    ],
+    "target_version": "0.1.0-bot.1",
+    "title": "Conversation vertical slice",
+    "status": "todo"
+  },
+  {
+    "id": "T005",
+    "owner": "backend",
+    "depends_on": [
+      "T004"
+    ],
+    "target_version": "0.1.0-bot.1",
+    "title": "Review cards и SRS",
+    "status": "todo"
+  },
+  {
+    "id": "T006",
+    "owner": "ai-bot",
+    "depends_on": [
+      "T001",
+      "T004",
+      "T005"
+    ],
+    "target_version": "0.1.0-bot.1",
+    "title": "Telegram pilot vertical slice",
+    "status": "todo"
+  },
+  {
+    "id": "T007",
+    "owner": "qa-release",
+    "depends_on": [
+      "T006"
+    ],
+    "target_version": "0.1.0-bot.1",
+    "title": "Pilot readiness gate",
+    "status": "todo"
+  },
+  {
+    "id": "T008",
+    "owner": "product",
+    "depends_on": [
+      "T007"
+    ],
+    "target_version": "0.1.0",
+    "title": "Пилот 10 пользователей и D7",
+    "status": "todo"
+  },
+  {
+    "id": "T009",
+    "owner": "mobile-core",
+    "depends_on": [],
+    "target_version": "0.2.0-alpha.1",
+    "title": "KMP bootstrap и platform spike",
+    "status": "todo"
+  },
+  {
+    "id": "T010",
+    "owner": "mobile-core",
+    "depends_on": [
+      "T002",
+      "T009"
+    ],
+    "target_version": "0.2.0-alpha.1",
+    "title": "Общие Kotlin contracts и data foundations",
+    "status": "todo"
+  },
+  {
+    "id": "T011",
+    "owner": "mobile-core",
+    "depends_on": [
+      "T009",
+      "T010"
+    ],
+    "target_version": "0.2.0-alpha.1",
+    "title": "Audio platform adapters",
+    "status": "todo"
+  },
+  {
+    "id": "T012",
+    "owner": "mobile-ui",
+    "depends_on": [
+      "T010"
+    ],
+    "target_version": "0.2.0-alpha.1",
+    "title": "Compose shell и общая design system",
+    "status": "todo"
+  },
+  {
+    "id": "T013",
+    "owner": "mobile-ui",
+    "depends_on": [
+      "T004",
+      "T011",
+      "T012"
+    ],
+    "target_version": "0.2.0-alpha.1",
+    "title": "Conversation feature end-to-end",
+    "status": "todo"
+  },
+  {
+    "id": "T014",
+    "owner": "mobile-ui",
+    "depends_on": [
+      "T005",
+      "T012"
+    ],
+    "target_version": "0.2.0",
+    "title": "Review feature",
+    "status": "todo"
+  },
+  {
+    "id": "T015",
+    "owner": "mobile-core",
+    "depends_on": [
+      "T010",
+      "T013",
+      "T014"
+    ],
+    "target_version": "0.2.0",
+    "title": "Auth, offline recovery и lifecycle hardening",
+    "status": "todo"
+  },
+  {
+    "id": "T016",
+    "owner": "qa-release",
+    "depends_on": [
+      "T013",
+      "T008"
+    ],
+    "target_version": "0.2.0-alpha.1",
+    "title": "Alpha gate и release",
+    "status": "todo"
+  },
+  {
+    "id": "T017",
+    "owner": "qa-release",
+    "depends_on": [
+      "T015",
+      "T016"
+    ],
+    "target_version": "0.2.0",
+    "title": "Mobile MVP hardening gate",
+    "status": "todo"
+  },
+  {
+    "id": "T018",
+    "owner": "backend",
+    "depends_on": [
+      "T008",
+      "T017"
+    ],
+    "target_version": "0.3.0-beta.1",
+    "title": "Entitlements, trial и billing contract",
+    "status": "todo"
+  },
+  {
+    "id": "T019",
+    "owner": "mobile-ui",
+    "depends_on": [
+      "T018",
+      "T017"
+    ],
+    "target_version": "0.3.0-beta.1",
+    "title": "Subscription UI и iOS/Android billing integration",
+    "status": "todo"
+  },
+  {
+    "id": "T020",
+    "owner": "qa-release",
+    "depends_on": [
+      "T019",
+      "T017"
+    ],
+    "target_version": "0.3.0-beta.1",
+    "title": "Closed beta и operational readiness",
+    "status": "todo"
+  },
+  {
+    "id": "T021",
+    "owner": "product",
+    "depends_on": [
+      "T020"
+    ],
+    "target_version": "1.0.0",
+    "title": "Go/no-go public launch",
+    "status": "todo"
+  },
+  {
+    "id": "T022",
+    "owner": "qa-release",
+    "depends_on": [
+      "T021"
+    ],
+    "target_version": "1.0.0",
+    "title": "Публичный 1.0 release",
+    "status": "todo"
+  }
+]
