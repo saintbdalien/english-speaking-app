@@ -21,6 +21,16 @@ jobs:
           # Before app versions are enabled, check mobile/backend tests here.
           # Fail safely: baseline-only until bootstrap tasks extend this workflow.
           test "$TAG" = "v0.0.1"
+  mobile:
+    needs: release
+    uses: ./.github/workflows/mobile.yml
+    permissions:
+      contents: read
+  publish:
+    needs: mobile
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
