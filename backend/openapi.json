@@ -1,0 +1,1294 @@
+{
+  "components": {
+    "responses": {
+      "ApiError": {
+        "content": {
+          "application/json": {
+            "examples": {},
+            "schema": {
+              "$ref": "#/components/schemas/ErrorEnvelope"
+            }
+          }
+        },
+        "description": "Machine-readable failure"
+      }
+    },
+    "schemas": {
+      "Error": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "details": {
+            "additionalProperties": true,
+            "title": "Details",
+            "type": "object"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Message"
+          },
+          "request_id": {
+            "title": "Request Id",
+            "type": "string"
+          },
+          "retryable": {
+            "title": "Retryable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "retryable",
+          "request_id",
+          "details"
+        ],
+        "title": "Error",
+        "type": "object"
+      },
+      "ErrorEnvelope": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/Error"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorEnvelope",
+        "type": "object"
+      },
+      "Probe": {
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/Status"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "Probe",
+        "type": "object"
+      },
+      "Status": {
+        "enum": [
+          "ok",
+          "unavailable"
+        ],
+        "title": "Status",
+        "type": "string"
+      },
+      "SubmitTurn": {
+        "properties": {
+          "client_turn_id": {
+            "format": "uuid",
+            "title": "Client Turn Id",
+            "type": "string"
+          },
+          "input": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Voice"
+              },
+              {
+                "$ref": "#/components/schemas/Text"
+              }
+            ],
+            "title": "Input"
+          },
+          "request_tts": {
+            "title": "Request Tts",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "client_turn_id",
+          "input",
+          "request_tts"
+        ],
+        "title": "SubmitTurn",
+        "type": "object"
+      },
+      "Text": {
+        "properties": {
+          "kind": {
+            "const": "text",
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text"
+        ],
+        "title": "Text",
+        "type": "object"
+      },
+      "Voice": {
+        "properties": {
+          "audio_upload_id": {
+            "format": "uuid",
+            "title": "Audio Upload Id",
+            "type": "string"
+          },
+          "kind": {
+            "const": "voice",
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "audio_upload_id"
+        ],
+        "title": "Voice",
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "bearer": {
+        "scheme": "bearer",
+        "type": "http"
+      }
+    }
+  },
+  "info": {
+    "description": "Operational endpoints",
+    "title": "English Speaking App",
+    "version": "1.0.0-draft"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/health": {
+      "get": {
+        "operationId": "health_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Probe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/ready": {
+      "get": {
+        "operationId": "ready_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Probe"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Probe"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Ready"
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "revoke refresh"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "revoke refresh",
+        "x-implemented": false
+      }
+    },
+    "/v1/auth/refresh": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "rotation refresh token"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "rotation refresh token",
+        "x-implemented": false
+      }
+    },
+    "/v1/auth/session": {
+      "post": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "exchange подтверждённого identity provider proof/code"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [],
+        "summary": "exchange подтверждённого identity provider proof/code",
+        "x-implemented": false
+      }
+    },
+    "/v1/cards/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "success": {
+                    "value": {
+                      "back": "Yesterday I went to work.",
+                      "due_at": "2026-01-16T10:03:00Z",
+                      "explanation": "После yesterday используй Past Simple: went.",
+                      "front": "Yesterday I go to work.",
+                      "id": "00000000-0000-4000-8000-000000000051",
+                      "source_correction_id": "00000000-0000-4000-8000-000000000041",
+                      "state": "active",
+                      "version": 2
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "актуальное состояние карточки (для sync/rebase)"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "актуальное состояние карточки (для sync/rebase)",
+        "x-implemented": false
+      }
+    },
+    "/v1/cards/{id}/dismiss": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "скрыть карточку"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "скрыть карточку",
+        "x-implemented": false
+      }
+    },
+    "/v1/cards/{id}/reviews": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "grade": {
+                  "value": {
+                    "attempt_id": "00000000-0000-4000-8000-000000000005",
+                    "expected_version": 1,
+                    "grade": "good"
+                  }
+                }
+              },
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "success": {
+                    "value": {
+                      "attempt_id": "00000000-0000-4000-8000-000000000005",
+                      "card": {
+                        "back": "Yesterday I went to work.",
+                        "due_at": "2026-01-16T10:03:00Z",
+                        "explanation": "После yesterday используй Past Simple: went.",
+                        "front": "Yesterday I go to work.",
+                        "id": "00000000-0000-4000-8000-000000000051",
+                        "source_correction_id": "00000000-0000-4000-8000-000000000041",
+                        "state": "active",
+                        "version": 2
+                      },
+                      "grade": "good",
+                      "review_id": "00000000-0000-4000-8000-000000000061",
+                      "reviewed_at": "2026-01-15T10:03:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "запись grade, расчёт интервала"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "запись grade, расчёт интервала",
+        "x-implemented": false
+      }
+    },
+    "/v1/consents": {
+      "post": {
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "consent": {
+                  "value": {
+                    "accepted": true,
+                    "optional_analytics": false,
+                    "policy_version": "pilot-1"
+                  }
+                }
+              },
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "success": {
+                    "value": {
+                      "accepted_at": "2026-01-15T09:59:00Z",
+                      "optional_analytics": false,
+                      "policy_version": "pilot-1"
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "подтверждение текущей версии; опциональная аналитика отдельно"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "подтверждение текущей версии; опциональная аналитика отдельно",
+        "x-implemented": false
+      }
+    },
+    "/v1/consents/current": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "опубликованная версия условий и статус пользователя"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "опубликованная версия условий и статус пользователя",
+        "x-implemented": false
+      }
+    },
+    "/v1/entitlements": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "success": {
+                    "value": {
+                      "features": {
+                        "conversation": true,
+                        "reviews": true
+                      },
+                      "status": "pilot",
+                      "trial_ends_at": null,
+                      "usage": {
+                        "daily_voice_seconds_limit": 1200,
+                        "daily_voice_seconds_used": 120
+                      },
+                      "valid_until": null
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "статус доступа, trial/expiry, доступные возможности"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "статус доступа, trial/expiry, доступные возможности",
+        "x-implemented": false
+      }
+    },
+    "/v1/me": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "аутентифицированное удаление аккаунта, async cleanup"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "аутентифицированное удаление аккаунта, async cleanup",
+        "x-implemented": false
+      },
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "профиль и настройки"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "профиль и настройки",
+        "x-implemented": false
+      },
+      "patch": {
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "обновить язык объяснения, уровень, timezone"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "обновить язык объяснения, уровень, timezone",
+        "x-implemented": false
+      }
+    },
+    "/v1/practice/today": {
+      "get": {
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "success": {
+                    "value": {
+                      "completed_text_turns": 3,
+                      "confirmed_voice_seconds": 120,
+                      "estimated_voice_seconds": 58,
+                      "goal_voice_seconds": 600,
+                      "local_date": "2026-01-15",
+                      "timezone": "Europe/Moscow"
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "прогресс речи за локальный день"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "прогресс речи за локальный день",
+        "x-implemented": false
+      }
+    },
+    "/v1/reviews/due": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "success": {
+                    "value": {
+                      "items": [
+                        {
+                          "back": "Yesterday I went to work.",
+                          "due_at": "2026-01-15T10:01:09Z",
+                          "explanation": "После yesterday используй Past Simple: went.",
+                          "front": "Yesterday I go to work.",
+                          "id": "00000000-0000-4000-8000-000000000051",
+                          "source_correction_id": "00000000-0000-4000-8000-000000000041",
+                          "state": "active",
+                          "version": 1
+                        }
+                      ],
+                      "next_cursor": null
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "карточки к повторению"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "карточки к повторению",
+        "x-implemented": false
+      }
+    },
+    "/v1/sessions": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "история сессий"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "история сессий",
+        "x-implemented": false
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "create": {
+                  "value": {
+                    "client_session_id": "00000000-0000-4000-8000-000000000001",
+                    "mode": "free_conversation",
+                    "topic": "daily_routine"
+                  }
+                }
+              },
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "success": {
+                    "value": {
+                      "client_session_id": "00000000-0000-4000-8000-000000000001",
+                      "ended_at": null,
+                      "id": "00000000-0000-4000-8000-000000000011",
+                      "mode": "free_conversation",
+                      "started_at": "2026-01-15T10:00:00Z",
+                      "status": "active",
+                      "topic": "daily_routine"
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "создать сессию"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "создать сессию",
+        "x-implemented": false
+      }
+    },
+    "/v1/sessions/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "success": {
+                    "value": {
+                      "client_session_id": "00000000-0000-4000-8000-000000000001",
+                      "ended_at": null,
+                      "id": "00000000-0000-4000-8000-000000000011",
+                      "mode": "free_conversation",
+                      "started_at": "2026-01-15T10:00:00Z",
+                      "status": "active",
+                      "topic": "daily_routine"
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "текущая сессия"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "текущая сессия",
+        "x-implemented": false
+      }
+    },
+    "/v1/sessions/{id}/end": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "завершить сессию"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "завершить сессию",
+        "x-implemented": false
+      }
+    },
+    "/v1/sessions/{id}/turns": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "история turn"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "история turn",
+        "x-implemented": false
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "text": {
+                  "value": {
+                    "client_turn_id": "00000000-0000-4000-8000-000000000004",
+                    "input": {
+                      "kind": "text",
+                      "text": "I went to work yesterday."
+                    },
+                    "request_tts": false
+                  }
+                },
+                "voice": {
+                  "value": {
+                    "client_turn_id": "00000000-0000-4000-8000-000000000003",
+                    "input": {
+                      "audio_upload_id": "00000000-0000-4000-8000-000000000021",
+                      "kind": "voice"
+                    },
+                    "request_tts": true
+                  }
+                }
+              },
+              "schema": {
+                "$ref": "#/components/schemas/SubmitTurn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "success": {
+                    "value": {
+                      "client_turn_id": "00000000-0000-4000-8000-000000000003",
+                      "created_at": "2026-01-15T10:01:00Z",
+                      "error": null,
+                      "id": "00000000-0000-4000-8000-000000000031",
+                      "phase": null,
+                      "result": null,
+                      "session_id": "00000000-0000-4000-8000-000000000011",
+                      "status": "queued",
+                      "updated_at": "2026-01-15T10:01:00Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "принять пользовательскую реплику",
+            "headers": {
+              "Location": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "410": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "expired": {
+                    "value": {
+                      "error": {
+                        "code": "UPLOAD_EXPIRED",
+                        "details": {},
+                        "message": "Audio upload expired.",
+                        "request_id": "01example",
+                        "retryable": false
+                      }
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Expired upload"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "принять пользовательскую реплику",
+        "x-implemented": false
+      }
+    },
+    "/v1/turns/{id}": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "success": {
+                    "value": {
+                      "client_turn_id": "00000000-0000-4000-8000-000000000003",
+                      "created_at": "2026-01-15T10:01:00Z",
+                      "error": null,
+                      "id": "00000000-0000-4000-8000-000000000031",
+                      "phase": null,
+                      "result": {
+                        "audio": {
+                          "expires_at": "2026-01-15T10:05:09Z",
+                          "state": "ready",
+                          "url": "https://<private-storage-host>/<short-lived-playback>"
+                        },
+                        "corrections": [
+                          {
+                            "card_id": "00000000-0000-4000-8000-000000000051",
+                            "category": "grammar",
+                            "corrected": "I went to work",
+                            "explanation": "После yesterday используй Past Simple: went.",
+                            "id": "00000000-0000-4000-8000-000000000041",
+                            "original": "I go to work"
+                          }
+                        ],
+                        "reply_text": "What did you do after work?",
+                        "speech_duration_quality": "estimated_voiced",
+                        "user_speech_seconds": 2.4,
+                        "user_text": "Yesterday I go to work."
+                      },
+                      "session_id": "00000000-0000-4000-8000-000000000011",
+                      "status": "completed",
+                      "updated_at": "2026-01-15T10:01:09Z"
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "статус и результаты обработки"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "статус и результаты обработки",
+        "x-implemented": false
+      }
+    },
+    "/v1/turns/{id}/cancel": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "запросить отмену"
+          },
+          "202": {
+            "description": "запросить отмену"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "запросить отмену",
+        "x-implemented": false
+      }
+    },
+    "/v1/uploads": {
+      "post": {
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "examples": {
+                "upload": {
+                  "value": {
+                    "content_type": "audio/mp4",
+                    "purpose": "user_voice",
+                    "size_bytes": 125000
+                  }
+                }
+              },
+              "schema": {
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "examples": {
+                  "success": {
+                    "value": {
+                      "expires_at": "2026-01-15T10:05:00Z",
+                      "headers": {
+                        "Content-Type": "audio/mp4"
+                      },
+                      "id": "00000000-0000-4000-8000-000000000021",
+                      "max_bytes": 10000000,
+                      "method": "PUT",
+                      "upload_url": "https://<private-storage-host>/<short-lived-upload>"
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "получить private upload destination"
+          },
+          "default": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "получить private upload destination",
+        "x-implemented": false
+      }
+    }
+  }
+}
