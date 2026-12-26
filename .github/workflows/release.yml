@@ -5,7 +5,10 @@ on:
 permissions:
   contents: write
 jobs:
+  backend:
+    uses: ./.github/workflows/backend.yml
   release:
+    needs: backend
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,7 +21,6 @@ jobs:
           python3 scripts/check_plan.py
           test "$TAG" = "v$(tr -d '\r\n' < VERSION)"
           git merge-base --is-ancestor HEAD origin/main
-          # Before app versions are enabled, check mobile/backend tests here.
           # Fail safely: baseline-only until bootstrap tasks extend this workflow.
           test "$TAG" = "v0.0.1"
       - name: Publish release
