@@ -84,7 +84,7 @@
     "depends_on": [],
     "target_version": "0.2.0-alpha.1",
     "title": "KMP bootstrap и platform spike",
-    "status": "todo"
+    "status": "in_progress"
   },
   {
     "id": "T010",

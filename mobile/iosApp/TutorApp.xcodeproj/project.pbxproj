@@ -1,0 +1,125 @@
+// !$*UTF8*$!
+{
+    archiveVersion = 1;
+    classes = {};
+    objectVersion = 56;
+    objects = {
+        D00000000000000000000001 = {
+            isa = PBXProject;
+            buildConfigurationList = D00000000000000000000002;
+            compatibilityVersion = "Xcode 14.0";
+            developmentRegion = en;
+            knownRegions = (en, Base);
+            mainGroup = D00000000000000000000003;
+            productRefGroup = D00000000000000000000004;
+            projectDirPath = "";
+            projectRoot = "";
+            targets = (D00000000000000000000005);
+        };
+        D00000000000000000000002 = {
+            isa = XCConfigurationList;
+            buildConfigurations = (D00000000000000000000006, D00000000000000000000007);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Debug;
+        };
+        D00000000000000000000003 = {
+            isa = PBXGroup;
+            children = (D00000000000000000000011, D00000000000000000000008, D00000000000000000000004);
+            sourceTree = "<group>";
+        };
+        D00000000000000000000004 = {
+            isa = PBXGroup;
+            name = Products;
+            children = (D00000000000000000000009);
+            sourceTree = "<group>";
+        };
+        D00000000000000000000005 = {
+            isa = PBXNativeTarget;
+            name = TutorApp;
+            productName = TutorApp;
+            productType = "com.apple.product-type.application";
+            productReference = D00000000000000000000009;
+            buildConfigurationList = D0000000000000000000000A;
+            buildPhases = (D0000000000000000000000B, D0000000000000000000000C, D0000000000000000000000D);
+            buildRules = ();
+            dependencies = ();
+        };
+        D00000000000000000000006 = {
+            isa = XCBuildConfiguration;
+            name = Debug;
+            buildSettings = {
+                SDKROOT = iphoneos;
+                SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+                ONLY_ACTIVE_ARCH = YES;
+            };
+        };
+        D00000000000000000000007 = {
+            isa = XCBuildConfiguration;
+            name = Release;
+            buildSettings = { SDKROOT = iphoneos; };
+        };
+        D00000000000000000000008 = {
+            isa = PBXFileReference;
+            lastKnownFileType = sourcecode.swift;
+            path = TutorApp.swift;
+            sourceTree = "<group>";
+        };
+        D00000000000000000000009 = {
+            isa = PBXFileReference;
+            explicitFileType = wrapper.application;
+            path = TutorApp.app;
+            sourceTree = BUILT_PRODUCTS_DIR;
+        };
+        D0000000000000000000000A = {
+            isa = XCConfigurationList;
+            buildConfigurations = (D0000000000000000000000E, D0000000000000000000000F);
+            defaultConfigurationIsVisible = 0;
+            defaultConfigurationName = Debug;
+        };
+        D0000000000000000000000B = {
+            isa = PBXShellScriptBuildPhase;
+            name = "Build shared Compose framework";
+            alwaysOutOfDate = 1;
+            buildActionMask = 2147483647;
+            files = ();
+            runOnlyForDeploymentPostprocessing = 0;
+            shellPath = /bin/sh;
+            shellScript = "set -eu\ncd \"$SRCROOT/..\"\n./gradlew :composeApp:embedAndSignAppleFrameworkForXcode\n";
+        };
+        D0000000000000000000000C = {
+            isa = PBXSourcesBuildPhase;
+            buildActionMask = 2147483647;
+            files = (D00000000000000000000010);
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        D0000000000000000000000D = {
+            isa = PBXFrameworksBuildPhase;
+            buildActionMask = 2147483647;
+            files = ();
+            runOnlyForDeploymentPostprocessing = 0;
+        };
+        D0000000000000000000000E = {
+            isa = XCBuildConfiguration;
+            name = Debug;
+            baseConfigurationReference = D00000000000000000000011;
+            buildSettings = {};
+        };
+        D0000000000000000000000F = {
+            isa = XCBuildConfiguration;
+            name = Release;
+            baseConfigurationReference = D00000000000000000000011;
+            buildSettings = {};
+        };
+        D00000000000000000000010 = {
+            isa = PBXBuildFile;
+            fileRef = D00000000000000000000008;
+        };
+        D00000000000000000000011 = {
+            isa = PBXFileReference;
+            lastKnownFileType = text.xcconfig;
+            path = Host.xcconfig;
+            sourceTree = "<group>";
+        };
+    };
+    rootObject = D00000000000000000000001;
+}
