@@ -5,7 +5,7 @@
     "depends_on": [],
     "target_version": "0.1.0-bot.1",
     "title": "Зафиксировать пилотный протокол",
-    "status": "todo"
+    "status": "blocked"
   },
   {
     "id": "T002",
