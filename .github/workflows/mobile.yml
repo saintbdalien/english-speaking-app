@@ -59,25 +59,68 @@ jobs:
         timeout-minutes: 8
         run: |
           set -euo pipefail
-          device=$(xcrun simctl list devices available -j | python3 -c '
+          app=build/ios/Build/Products/Debug-iphonesimulator/TutorApp.app
+          evidence=build/ios-smoke
+          mkdir -p "$evidence"
+          plutil -p "$app/Info.plist" | tee "$evidence/Info.txt"
+          test "$(plutil -extract CADisableMinimumFrameDurationOnPhone raw -expect bool "$app/Info.plist")" = true
+          xcrun swiftc iosApp/VerifyScreen.swift -o build/verify-screen
+          # Use a fresh device, independent of the simulator used by Kotlin tests.
+          runtime=$(xcrun simctl list runtimes available -j | python3 -c '
           import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          print(next(item["udid"] for runtime, items in devices.items()
-                     if ".iOS-" in runtime for item in items
-                     if item["name"].startswith("iPhone") and item["state"] == "Shutdown"))
+          ids = [r["identifier"] for r in json.load(sys.stdin)["runtimes"]
+                 if r["isAvailable"] and ".iOS-26-" in r["identifier"]]
+          if not ids:
+              sys.exit("No iOS 26 runtime")
+          print(min(ids))
           ')
-          xcrun simctl bootstatus "$device" -b
-          trap 'xcrun simctl shutdown "$device"' EXIT
-          xcrun simctl install "$device" build/ios/Build/Products/Debug-iphonesimulator/TutorApp.app
-          launch=$(xcrun simctl launch "$device" app.engtutor.ios)
+          device=$(xcrun simctl create "Tutor-Smoke" com.apple.CoreSimulator.SimDeviceType.iPhone-17 "$runtime")
+          echo "$runtime $device"
+          cleanup() {
+            status=$?
+            set +e
+            if (( status != 0 )); then
+              xcrun simctl io "$device" screenshot "$evidence/failure.png"
+              xcrun simctl spawn "$device" log show --last 3m --style compact \
+                --predicate 'process == "TutorApp" OR eventMessage CONTAINS "app.engtutor.ios"' \
+                > "$evidence/simulator.log" 2>&1
+              cp "$HOME"/Library/Logs/DiagnosticReports/TutorApp*.ips "$evidence/" 2>/dev/null
+            fi
+            xcrun simctl shutdown "$device"
+            xcrun simctl delete "$device"
+            exit "$status"
+          }
+          trap cleanup EXIT
+          # bootstatus waits for the system app before installation.
+          python3 - "$device" <<'PY'
+          import subprocess, sys
+          subprocess.run(["xcrun", "simctl", "bootstatus", sys.argv[1], "-b"],
+                         check=True, timeout=180)
+          PY
+          xcrun simctl install "$device" "$app"
+          launch=$(xcrun simctl launch --stdout="$PWD/$evidence/stdout.log" \
+            --stderr="$PWD/$evidence/stderr.log" "$device" app.engtutor.ios)
           echo "$launch"
-          sleep 6
-          kill -0 "${launch##* }"
-          xcrun simctl io "$device" screenshot build/ios-smoke.png
-          xcrun swift iosApp/VerifyScreen.swift build/ios-smoke.png
+          pid=${launch##* }
+          [[ "$pid" =~ ^[1-9][0-9]*$ ]]
+          deadline=$((SECONDS + 45))
+          while true; do
+            kill -0 "$pid"
+            xcrun simctl io "$device" screenshot "$evidence/screen.png"
+            if build/verify-screen "$evidence/screen.png"; then
+              kill -0 "$pid"
+              break
+            fi
+            kill -0 "$pid"
+            if (( SECONDS >= deadline )); then
+              echo "Shared screen missing after 45 seconds"
+              exit 1
+            fi
+            sleep 2
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ios-smoke
-          path: mobile/build/ios-smoke.png
+          path: mobile/build/ios-smoke/
           if-no-files-found: warn
