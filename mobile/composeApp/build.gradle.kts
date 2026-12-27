@@ -11,11 +11,14 @@ kotlin {
         target.binaries.framework {
             baseName = "Tutor"
             isStatic = true
+            linkerOpts("-lsqlite3")
         }
     }
     sourceSets {
         commonMain.dependencies {
             implementation(project(":core:platform"))
+            implementation(project(":core:data"))
+            implementation(project(":core:domain"))
             implementation(compose.runtime)
             implementation(compose.foundation)
         }
