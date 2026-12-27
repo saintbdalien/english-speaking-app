@@ -149,23 +149,28 @@ class Pipeline:
         self.tts_timeout = tts_timeout
 
     async def _call(self, operation, value, code, validate):
+        repaired = False
         for attempt in range(3):
             try:
                 async with asyncio.timeout(self.attempt_timeout):
                     output = await operation(value)
-                return validate(output)
             except (Transient, TimeoutError) as error:
                 if attempt == 2:
                     raise InferenceError(
                         "TURN_TIMEOUT" if isinstance(error, TimeoutError) else code
                     ) from None
                 await asyncio.sleep(random.uniform(0.01, 0.05) * (2**attempt))
-            except InferenceError:
-                # A malformed model output permits just one repair attempt.
-                if code != "LLM_FAILED" or attempt:
-                    raise
-            except (OSError, ValueError, RuntimeError, TypeError):
+                continue
+            except Exception:  # noqa: BLE001
+                # The adapter may include user input in its exceptions.
+                # CancelledError inherits BaseException and still propagates.
                 raise InferenceError(code) from None
+            try:
+                return validate(output)
+            except InferenceError:
+                if code != "LLM_FAILED" or repaired or attempt == 2:
+                    raise
+                repaired = True
 
     async def transcribe(self, audio: bytes) -> str:
         inspect_audio(audio)

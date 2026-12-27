@@ -202,3 +202,33 @@ def test_native_worker_cancel(monkeypatch, tmp_path):
         child.wait.assert_awaited_once()
 
     asyncio.run(exercise())
+
+
+def test_unexpected_provider_error_is_private_and_never_retried():
+    adapter = AsyncMock()
+    adapter.respond.side_effect = KeyError("private phrase")
+    with pytest.raises(InferenceError) as error:
+        asyncio.run(Pipeline(Fake(), adapter, Fake()).run(text="Hello"))
+    assert error.value.code == "LLM_FAILED"
+    assert "private phrase" not in str(error.value)
+    adapter.respond.assert_awaited_once()
+
+
+def test_unexpected_tts_error_keeps_reply():
+    tts = AsyncMock()
+    tts.synthesize.side_effect = KeyError("private phrase")
+    result = asyncio.run(Pipeline(Fake(), Fake(), tts).run(text="Hello"))
+    assert result.reply.reply_text and result.audio is None
+    tts.synthesize.assert_awaited_once()
+
+
+def test_transient_failure_does_not_consume_the_single_repair():
+    model = AsyncMock()
+    model.respond.side_effect = [
+        Transient(),
+        "not-json",
+        '{"reply_text":"How are you?","corrections":[]}',
+    ]
+    reply = asyncio.run(Pipeline(Fake(), model, Fake()).respond("Hello"))
+    assert reply.reply_text == "How are you?"
+    assert model.respond.await_count == 3
