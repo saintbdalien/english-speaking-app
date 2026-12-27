@@ -13,7 +13,7 @@
     "depends_on": [],
     "target_version": "0.1.0-bot.1",
     "title": "Bootstrap FastAPI и контракт",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "T003",
@@ -84,7 +84,7 @@
     "depends_on": [],
     "target_version": "0.2.0-alpha.1",
     "title": "KMP bootstrap и platform spike",
-    "status": "todo"
+    "status": "done"
   },
   {
     "id": "T010",

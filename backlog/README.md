@@ -1,6 +1,6 @@
 # Backlog — задачи реализации
 
-Все задачи реализации пока `todo`. Документационный baseline завершён отдельно. `manifest.json` — машиночитаемый граф, карточки — scope и acceptance. Статусы: todo, in_progress, review, done, blocked. Только Coordinator переводит done с evidence.
+`manifest.json` — машиночитаемый граф, карточки — scope и acceptance. Статусы: todo, in_progress, review, done, blocked. Только Coordinator переводит done с evidence.
 
 ## Порядок работы
 
