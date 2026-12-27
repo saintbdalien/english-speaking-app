@@ -1,0 +1,7 @@
+# macOS arm64, CPython 3.12. Native inference is isolated from the HTTP app.
+pywhispercpp==1.5.3
+numpy==2.5.5
+soundfile==0.14.0
+llama-cpp-python==0.3.38
+pydantic==2.14.4
+espeakng-loader==0.2.4

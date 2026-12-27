@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from english_app.config import Settings
 from english_app.main import create_app
-from english_app.worker import StubInference, run_probe
+from english_app.worker import probe
 
 
 @pytest.mark.parametrize(
@@ -40,11 +40,9 @@ def test_liveness_and_unavailable_database():
         assert client.post(f"/v1/sessions/{uuid4()}/turns").status_code == 404
 
 
-def test_worker_probe():
-    assert (
-        asyncio.run(run_probe(StubInference(), StubInference(), StubInference()))
-        == "stub://reply"
-    )
+def test_worker_probe(capsys):
+    asyncio.run(probe())
+    assert capsys.readouterr().out == "ok\n"
 
 
 def test_openapi_snapshot():
