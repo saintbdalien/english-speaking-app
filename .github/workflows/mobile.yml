@@ -58,7 +58,7 @@ jobs:
           -configuration Debug -destination 'generic/platform=iOS Simulator'
           -derivedDataPath build/ios ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
       - name: Launch shared screen on iPhone simulator
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: |
           set -euo pipefail
           app=build/ios/Build/Products/Debug-iphonesimulator/TutorApp.app
@@ -94,10 +94,18 @@ jobs:
           }
           trap cleanup EXIT
           # bootstatus waits for the system app before installation.
-          python3 - "$device" <<'PY'
+          python3 -u - "$device" <<'PY' 2>&1 | tee "$evidence/bootstatus.log"
           import subprocess, sys
-          subprocess.run(["xcrun", "simctl", "bootstatus", sys.argv[1], "-b"],
-                         check=True, timeout=180)
+          command = ["xcrun", "simctl", "bootstatus", sys.argv[1], "-b"]
+          for attempt in (1, 2):
+              print(f"Simulator boot attempt {attempt}/2: {sys.argv[1]}")
+              try:
+                  subprocess.run(command, check=True, timeout=300)
+                  break
+              except subprocess.TimeoutExpired:
+                  if attempt == 2:
+                      raise
+                  print("::warning::Simulator still booting after 300s, waiting once more")
           PY
           xcrun simctl install "$device" "$app"
           launch=$(xcrun simctl launch --stdout="$PWD/$evidence/stdout.log" \
