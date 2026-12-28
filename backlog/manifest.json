@@ -3,7 +3,7 @@
     "id": "T001",
     "owner": "product",
     "depends_on": [],
-    "target_version": "0.1.0-bot.1",
+    "target_version": "0.2.0-alpha.1",
     "title": "Зафиксировать пилотный протокол",
     "status": "blocked"
   },
@@ -11,17 +11,17 @@
     "id": "T002",
     "owner": "backend",
     "depends_on": [],
-    "target_version": "0.1.0-bot.1",
+    "target_version": "0.2.0-alpha.1",
     "title": "Bootstrap FastAPI и контракт",
     "status": "done"
   },
   {
     "id": "T003",
-    "owner": "ai-bot",
+    "owner": "ai-inference",
     "depends_on": [
       "T002"
     ],
-    "target_version": "0.1.0-bot.1",
+    "target_version": "0.2.0-alpha.1",
     "title": "Benchmark и AI ports",
     "status": "done"
   },
@@ -32,7 +32,7 @@
       "T002",
       "T003"
     ],
-    "target_version": "0.1.0-bot.1",
+    "target_version": "0.2.0-alpha.1",
     "title": "Conversation vertical slice",
     "status": "todo"
   },
@@ -42,39 +42,18 @@
     "depends_on": [
       "T004"
     ],
-    "target_version": "0.1.0-bot.1",
+    "target_version": "0.2.0-alpha.1",
     "title": "Review cards и SRS",
-    "status": "todo"
-  },
-  {
-    "id": "T006",
-    "owner": "ai-bot",
-    "depends_on": [
-      "T001",
-      "T004",
-      "T005"
-    ],
-    "target_version": "0.1.0-bot.1",
-    "title": "Telegram pilot vertical slice",
-    "status": "todo"
-  },
-  {
-    "id": "T007",
-    "owner": "qa-release",
-    "depends_on": [
-      "T006"
-    ],
-    "target_version": "0.1.0-bot.1",
-    "title": "Pilot readiness gate",
     "status": "todo"
   },
   {
     "id": "T008",
     "owner": "product",
     "depends_on": [
-      "T007"
+      "T001",
+      "T016"
     ],
-    "target_version": "0.1.0",
+    "target_version": "0.2.0-alpha.1",
     "title": "Пилот 10 пользователей и D7",
     "status": "todo"
   },
@@ -157,8 +136,7 @@
     "id": "T016",
     "owner": "qa-release",
     "depends_on": [
-      "T013",
-      "T008"
+      "T013"
     ],
     "target_version": "0.2.0-alpha.1",
     "title": "Alpha gate и release",
@@ -169,7 +147,8 @@
     "owner": "qa-release",
     "depends_on": [
       "T015",
-      "T016"
+      "T016",
+      "T008"
     ],
     "target_version": "0.2.0",
     "title": "Mobile MVP hardening gate",
