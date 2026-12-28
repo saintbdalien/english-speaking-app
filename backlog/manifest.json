@@ -17,7 +17,7 @@
   },
   {
     "id": "T003",
-    "owner": "ai-bot",
+    "owner": "ai-inference",
     "depends_on": [
       "T002"
     ],
@@ -136,8 +136,7 @@
     "id": "T016",
     "owner": "qa-release",
     "depends_on": [
-      "T013",
-      "T014"
+      "T013"
     ],
     "target_version": "0.2.0-alpha.1",
     "title": "Alpha gate и release",

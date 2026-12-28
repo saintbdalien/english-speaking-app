@@ -1,10 +1,10 @@
-# AI / Telegram engineer
+# AI inference engineer
 
 ## Зона ответственности
-backend/ AI adapters, evaluation, bot transport
+backend/ AI adapters, evaluation
 
 ## Working agreement
-STT/LLM/TTS adapters, model benchmark, prompt/version/evaluation, Telegram UX поверх общих use cases. Только test-consented audio; model output validate. Не дублируй conversation service.
+STT/LLM/TTS adapters, model benchmark, prompt/version/evaluation, Только test-consented audio; model output validate. Не дублируй conversation service.
 
 Перед стартом: прочитать корневой AGENTS.md, свою карточку, архитектурные контракты. Проверить owner и dependencies. Свой worktree/ветка на каждую активную задачу.
 

@@ -40,7 +40,7 @@ Auth provider и redirect URI выбираются отдельно. Нельз�
 
 ## 0. Consent
 
-Перед processing текста/голоса сервер проверяет подтверждение актуальной версии условий обработки данных. Клиент/бот отображает объяснение и собирает явное действие пользователя. Возвращаем `403 CONSENT_REQUIRED` до принятия turn/upload; без согласия не запускаем inference. Мобильное системное разрешение микрофона не заменяет consent. Минимальный контракт `POST /v1/consents` (Idempotency-Key UUID):
+Перед processing текста/голоса сервер проверяет подтверждение актуальной версии условий обработки данных. Клиент отображает объяснение и собирает явное действие пользователя. Возвращаем `403 CONSENT_REQUIRED` до принятия turn/upload; без согласия не запускаем inference. Мобильное системное разрешение микрофона не заменяет consent. Минимальный контракт `POST /v1/consents` (Idempotency-Key UUID):
 
 ```json
 {
@@ -50,7 +50,7 @@ Auth provider и redirect URI выбираются отдельно. Нельз�
 }
 ```
 
-Ответ 201: server-stamped receipt с policy_version, accepted_at, optional_analytics; текущий статус читается через GET /consents/current. Повтор того же key/payload не создаёт лишний receipt. Смена optional analytics или отзыв согласия — отдельное явное действие с новым key, backend закрывает дальнейшую обработку при `accepted=false` и прекращает необязательную аналитику; delete account — отдельный endpoint. Опубликованный policy текст/версия, retention и правовые требования — gate перед пилотом. Telegram adapter вызывает ту же application policy и не обрабатывает voice до подтверждения.
+Ответ 201: server-stamped receipt с policy_version, accepted_at, optional_analytics; текущий статус читается через GET /consents/current. Повтор того же key/payload не создаёт лишний receipt. Смена optional analytics или отзыв согласия — отдельное явное действие с новым key, backend закрывает дальнейшую обработку при `accepted=false` и прекращает необязательную аналитику; delete account — отдельный endpoint. Опубликованный policy текст/версия, retention и правовые требования — gate перед пилотом. Мобильный клиент не отправляет voice до подтверждения.
 
 ## 1. Session
 

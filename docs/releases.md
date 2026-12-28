@@ -5,10 +5,8 @@
 | Версия | Условие релиза |
 |---|---|
 | v0.0.1 | Архитектурная документация, утверждённые границы и backlog |
-| v0.1.0-bot.1 | Telegram vertical slice с рабочей речью/текстом, feedback, cards, consent и проверкой удаления |
-| v0.1.0 | 10 человек получили доступ; пилот завершён, D7 измерен, выводы зафиксированы (не требуем высоких метрик от 10 участников статистически) |
 | v0.2.0-alpha.1 | KMP общий UI и Android+iOS build, voice/text end-to-end на dev/staging |
-| v0.2.0 | Общий mobile flow, review, auth, cache, error/permission states |
+| v0.2.0 | Общий mobile flow, review, auth, cache, error/permission states; мобильный пилот и D7 измерены |
 | v0.3.0-beta.1 | Закрытая mobile beta, наблюдаемость, entitlement/trial в sandbox, D7 baseline |
 | v1.0.0 | Публичный запуск только при готовности продукта, security, store review, экономике и проверке удержания |
 
