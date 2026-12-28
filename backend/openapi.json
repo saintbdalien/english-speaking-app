@@ -14,6 +14,143 @@
       }
     },
     "schemas": {
+      "Consent": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "optional_analytics": {
+            "title": "Optional Analytics",
+            "type": "boolean"
+          },
+          "policy_version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Policy Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_version",
+          "accepted",
+          "optional_analytics"
+        ],
+        "title": "Consent",
+        "type": "object"
+      },
+      "ConsentState": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "optional_analytics": {
+            "title": "Optional Analytics",
+            "type": "boolean"
+          },
+          "policy_version": {
+            "title": "Policy Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_version",
+          "accepted_at",
+          "optional_analytics",
+          "accepted"
+        ],
+        "title": "ConsentState",
+        "type": "object"
+      },
+      "CorrectionDTO": {
+        "properties": {
+          "card_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Card Id"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "corrected": {
+            "title": "Corrected",
+            "type": "string"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "original": {
+            "title": "Original",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "original",
+          "corrected",
+          "explanation",
+          "category",
+          "card_id"
+        ],
+        "title": "CorrectionDTO",
+        "type": "object"
+      },
+      "Destination": {
+        "additionalProperties": false,
+        "properties": {
+          "content_type": {
+            "const": "audio/wav",
+            "title": "Content Type",
+            "type": "string"
+          },
+          "purpose": {
+            "const": "user_voice",
+            "title": "Purpose",
+            "type": "string"
+          },
+          "size_bytes": {
+            "maximum": 1920044.0,
+            "minimum": 76.0,
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "content_type",
+          "size_bytes",
+          "purpose"
+        ],
+        "title": "Destination",
+        "type": "object"
+      },
       "Error": {
         "properties": {
           "code": {
@@ -67,6 +204,120 @@
         "title": "ErrorEnvelope",
         "type": "object"
       },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Page_Session_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Session"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Session]",
+        "type": "object"
+      },
+      "Page_Turn_": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Page[Turn]",
+        "type": "object"
+      },
+      "Playback": {
+        "properties": {
+          "expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expires At"
+          },
+          "state": {
+            "enum": [
+              "ready",
+              "unavailable",
+              "not_requested"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          }
+        },
+        "required": [
+          "state",
+          "url",
+          "expires_at"
+        ],
+        "title": "Playback",
+        "type": "object"
+      },
       "Probe": {
         "properties": {
           "status": {
@@ -79,6 +330,177 @@
         "title": "Probe",
         "type": "object"
       },
+      "Receipt": {
+        "properties": {
+          "accepted_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accepted At"
+          },
+          "optional_analytics": {
+            "title": "Optional Analytics",
+            "type": "boolean"
+          },
+          "policy_version": {
+            "title": "Policy Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "policy_version",
+          "accepted_at",
+          "optional_analytics"
+        ],
+        "title": "Receipt",
+        "type": "object"
+      },
+      "ResultDTO": {
+        "properties": {
+          "audio": {
+            "$ref": "#/components/schemas/Playback"
+          },
+          "corrections": {
+            "items": {
+              "$ref": "#/components/schemas/CorrectionDTO"
+            },
+            "title": "Corrections",
+            "type": "array"
+          },
+          "reply_text": {
+            "title": "Reply Text",
+            "type": "string"
+          },
+          "speech_duration_quality": {
+            "enum": [
+              "estimated_voiced",
+              "not_applicable",
+              "unknown",
+              "recording_length_proxy"
+            ],
+            "title": "Speech Duration Quality",
+            "type": "string"
+          },
+          "user_speech_seconds": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Speech Seconds"
+          },
+          "user_text": {
+            "title": "User Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "user_text",
+          "user_speech_seconds",
+          "speech_duration_quality",
+          "reply_text",
+          "corrections",
+          "audio"
+        ],
+        "title": "ResultDTO",
+        "type": "object"
+      },
+      "Session": {
+        "properties": {
+          "client_session_id": {
+            "format": "uuid",
+            "title": "Client Session Id",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "ended"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "topic": {
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "client_session_id",
+          "mode",
+          "topic",
+          "status",
+          "started_at",
+          "ended_at"
+        ],
+        "title": "Session",
+        "type": "object"
+      },
+      "Start": {
+        "additionalProperties": false,
+        "properties": {
+          "client_session_id": {
+            "format": "uuid",
+            "title": "Client Session Id",
+            "type": "string"
+          },
+          "mode": {
+            "const": "free_conversation",
+            "title": "Mode",
+            "type": "string"
+          },
+          "topic": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f]+$",
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "client_session_id",
+          "mode",
+          "topic"
+        ],
+        "title": "Start",
+        "type": "object"
+      },
       "Status": {
         "enum": [
           "ok",
@@ -88,6 +510,7 @@
         "type": "string"
       },
       "SubmitTurn": {
+        "additionalProperties": false,
         "properties": {
           "client_turn_id": {
             "format": "uuid",
@@ -95,7 +518,14 @@
             "type": "string"
           },
           "input": {
-            "anyOf": [
+            "discriminator": {
+              "mapping": {
+                "text": "#/components/schemas/Text",
+                "voice": "#/components/schemas/Voice"
+              },
+              "propertyName": "kind"
+            },
+            "oneOf": [
               {
                 "$ref": "#/components/schemas/Voice"
               },
@@ -119,6 +549,7 @@
         "type": "object"
       },
       "Text": {
+        "additionalProperties": false,
         "properties": {
           "kind": {
             "const": "text",
@@ -126,6 +557,9 @@
             "type": "string"
           },
           "text": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "pattern": "^[^\\x00]+$",
             "title": "Text",
             "type": "string"
           }
@@ -137,7 +571,221 @@
         "title": "Text",
         "type": "object"
       },
+      "Today": {
+        "properties": {
+          "completed_text_turns": {
+            "title": "Completed Text Turns",
+            "type": "integer"
+          },
+          "confirmed_voice_seconds": {
+            "title": "Confirmed Voice Seconds",
+            "type": "integer"
+          },
+          "estimated_voice_seconds": {
+            "title": "Estimated Voice Seconds",
+            "type": "integer"
+          },
+          "goal_voice_seconds": {
+            "title": "Goal Voice Seconds",
+            "type": "integer"
+          },
+          "local_date": {
+            "format": "date",
+            "title": "Local Date",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "local_date",
+          "timezone",
+          "confirmed_voice_seconds",
+          "estimated_voice_seconds",
+          "goal_voice_seconds",
+          "completed_text_turns"
+        ],
+        "title": "Today",
+        "type": "object"
+      },
+      "Turn": {
+        "properties": {
+          "client_turn_id": {
+            "format": "uuid",
+            "title": "Client Turn Id",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Error"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "phase": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stt",
+                  "llm",
+                  "tts",
+                  "commit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phase"
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResultDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "queued",
+              "processing",
+              "completed",
+              "cancelled",
+              "failed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "session_id",
+          "client_turn_id",
+          "status",
+          "phase",
+          "created_at",
+          "updated_at",
+          "result",
+          "error"
+        ],
+        "title": "Turn",
+        "type": "object"
+      },
+      "Upload": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Headers",
+            "type": "object"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "max_bytes": {
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "method": {
+            "const": "PUT",
+            "title": "Method",
+            "type": "string"
+          },
+          "upload_url": {
+            "title": "Upload Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "upload_url",
+          "method",
+          "headers",
+          "expires_at",
+          "max_bytes"
+        ],
+        "title": "Upload",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      },
       "Voice": {
+        "additionalProperties": false,
         "properties": {
           "audio_upload_id": {
             "format": "uuid",
@@ -188,6 +836,147 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/media/input/{owner}/{id}/{until}/{mac}": {
+      "put": {
+        "operationId": "put_media_input__owner___id___until___mac__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "title": "Until",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mac",
+            "required": true,
+            "schema": {
+              "title": "Mac",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "audio/wav": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put"
+      }
+    },
+    "/media/output/{owner}/{id}/{until}/{mac}": {
+      "get": {
+        "operationId": "play_media_output__owner___id___until___mac__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "owner",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Owner",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "until",
+            "required": true,
+            "schema": {
+              "title": "Until",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "mac",
+            "required": true,
+            "schema": {
+              "title": "Mac",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "audio/wav": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Play"
       }
     },
     "/ready": {
@@ -457,6 +1246,7 @@
     },
     "/v1/consents": {
       "post": {
+        "operationId": "consent_v1_consents_post",
         "parameters": [
           {
             "in": "header",
@@ -464,6 +1254,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Idempotency-Key",
               "type": "string"
             }
           }
@@ -481,7 +1272,7 @@
                 }
               },
               "schema": {
-                "type": "object"
+                "$ref": "#/components/schemas/Consent"
               }
             }
           },
@@ -501,14 +1292,31 @@
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Receipt"
                 }
               }
             },
-            "description": "подтверждение текущей версии; опциональная аналитика отдельно"
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -517,18 +1325,42 @@
           }
         ],
         "summary": "подтверждение текущей версии; опциональная аналитика отдельно",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/v1/consents/current": {
       "get": {
-        "parameters": [],
+        "operationId": "current_consent_v1_consents_current_get",
         "responses": {
           "200": {
-            "description": "опубликованная версия условий и статус пользователя"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -537,7 +1369,7 @@
           }
         ],
         "summary": "опубликованная версия условий и статус пользователя",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/v1/entitlements": {
@@ -586,6 +1418,7 @@
     },
     "/v1/me": {
       "delete": {
+        "operationId": "delete_v1_me_delete",
         "parameters": [
           {
             "in": "header",
@@ -593,16 +1426,39 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Idempotency-Key",
               "type": "string"
             }
           }
         ],
         "responses": {
           "202": {
-            "description": "аутентифицированное удаление аккаунта, async cleanup"
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -611,7 +1467,7 @@
           }
         ],
         "summary": "аутентифицированное удаление аккаунта, async cleanup",
-        "x-implemented": false
+        "x-implemented": true
       },
       "get": {
         "parameters": [],
@@ -662,7 +1518,7 @@
     },
     "/v1/practice/today": {
       "get": {
-        "parameters": [],
+        "operationId": "progress_v1_practice_today_get",
         "responses": {
           "200": {
             "content": {
@@ -680,14 +1536,31 @@
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Today"
                 }
               }
             },
-            "description": "прогресс речи за локальный день"
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -696,7 +1569,7 @@
           }
         ],
         "summary": "прогресс речи за локальный день",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/v1/reviews/due": {
@@ -764,22 +1637,56 @@
     },
     "/v1/sessions": {
       "get": {
+        "operationId": "sessions_v1_sessions_get",
         "parameters": [
           {
             "in": "query",
             "name": "cursor",
             "required": false,
             "schema": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "история сессий"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Session_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -788,9 +1695,10 @@
           }
         ],
         "summary": "история сессий",
-        "x-implemented": false
+        "x-implemented": true
       },
       "post": {
+        "operationId": "start_v1_sessions_post",
         "parameters": [
           {
             "in": "header",
@@ -798,6 +1706,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Idempotency-Key",
               "type": "string"
             }
           }
@@ -815,7 +1724,7 @@
                 }
               },
               "schema": {
-                "type": "object"
+                "$ref": "#/components/schemas/Start"
               }
             }
           },
@@ -839,14 +1748,31 @@
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Session"
                 }
               }
             },
-            "description": "создать сессию"
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -855,11 +1781,12 @@
           }
         ],
         "summary": "создать сессию",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/v1/sessions/{id}": {
       "get": {
+        "operationId": "session_v1_sessions__id__get",
         "parameters": [
           {
             "in": "path",
@@ -867,6 +1794,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Id",
               "type": "string"
             }
           }
@@ -889,14 +1817,31 @@
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Session"
                 }
               }
             },
-            "description": "текущая сессия"
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -905,11 +1850,12 @@
           }
         ],
         "summary": "текущая сессия",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/v1/sessions/{id}/end": {
       "post": {
+        "operationId": "end_v1_sessions__id__end_post",
         "parameters": [
           {
             "in": "path",
@@ -917,6 +1863,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Id",
               "type": "string"
             }
           },
@@ -926,16 +1873,41 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Idempotency-Key",
               "type": "string"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "завершить сессию"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -944,11 +1916,12 @@
           }
         ],
         "summary": "завершить сессию",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/v1/sessions/{id}/turns": {
       "get": {
+        "operationId": "turns_v1_sessions__id__turns_get",
         "parameters": [
           {
             "in": "path",
@@ -956,6 +1929,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Id",
               "type": "string"
             }
           },
@@ -964,16 +1938,49 @@
             "name": "cursor",
             "required": false,
             "schema": {
-              "type": "string"
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "история turn"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page_Turn_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -982,9 +1989,10 @@
           }
         ],
         "summary": "история turn",
-        "x-implemented": false
+        "x-implemented": true
       },
       "post": {
+        "operationId": "submit_v1_sessions__id__turns_post",
         "parameters": [
           {
             "in": "path",
@@ -992,6 +2000,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Id",
               "type": "string"
             }
           },
@@ -1001,6 +2010,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Idempotency-Key",
               "type": "string"
             }
           }
@@ -1057,11 +2067,11 @@
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Turn"
                 }
               }
             },
-            "description": "принять пользовательскую реплику",
+            "description": "Successful Response",
             "headers": {
               "Location": {
                 "schema": {
@@ -1093,8 +2103,25 @@
             },
             "description": "Expired upload"
           },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -1103,11 +2130,12 @@
           }
         ],
         "summary": "принять пользовательскую реплику",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/v1/turns/{id}": {
       "get": {
+        "operationId": "get_turn_v1_turns__id__get",
         "parameters": [
           {
             "in": "path",
@@ -1115,6 +2143,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Id",
               "type": "string"
             }
           }
@@ -1159,14 +2188,31 @@
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Turn"
                 }
               }
             },
-            "description": "статус и результаты обработки"
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -1175,11 +2221,12 @@
           }
         ],
         "summary": "статус и результаты обработки",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/v1/turns/{id}/cancel": {
       "post": {
+        "operationId": "cancel_v1_turns__id__cancel_post",
         "parameters": [
           {
             "in": "path",
@@ -1187,6 +2234,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Id",
               "type": "string"
             }
           },
@@ -1196,19 +2244,44 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Idempotency-Key",
               "type": "string"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "запросить отмену"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Turn"
+                }
+              }
+            },
+            "description": "Successful Response"
           },
           "202": {
             "description": "запросить отмену"
           },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -1217,11 +2290,12 @@
           }
         ],
         "summary": "запросить отмену",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/v1/uploads": {
       "post": {
+        "operationId": "upload_v1_uploads_post",
         "parameters": [
           {
             "in": "header",
@@ -1229,6 +2303,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Idempotency-Key",
               "type": "string"
             }
           }
@@ -1239,14 +2314,14 @@
               "examples": {
                 "upload": {
                   "value": {
-                    "content_type": "audio/mp4",
+                    "content_type": "audio/wav",
                     "purpose": "user_voice",
                     "size_bytes": 125000
                   }
                 }
               },
               "schema": {
-                "type": "object"
+                "$ref": "#/components/schemas/Destination"
               }
             }
           },
@@ -1261,24 +2336,41 @@
                     "value": {
                       "expires_at": "2026-01-15T10:05:00Z",
                       "headers": {
-                        "Content-Type": "audio/mp4"
+                        "Content-Type": "audio/wav"
                       },
                       "id": "00000000-0000-4000-8000-000000000021",
-                      "max_bytes": 10000000,
+                      "max_bytes": 1920044,
                       "method": "PUT",
                       "upload_url": "https://<private-storage-host>/<short-lived-upload>"
                     }
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Upload"
                 }
               }
             },
-            "description": "получить private upload destination"
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -1287,7 +2379,7 @@
           }
         ],
         "summary": "получить private upload destination",
-        "x-implemented": false
+        "x-implemented": true
       }
     }
   }

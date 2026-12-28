@@ -5,6 +5,7 @@ from fastapi import FastAPI, Response
 from pydantic import BaseModel
 
 from .config import Settings
+from .http import install
 
 
 class Status(StrEnum):
@@ -35,12 +36,15 @@ def create_app(settings: Settings) -> FastAPI:
                 connect_timeout=2,
                 options="-c statement_timeout=1500",
             ) as conn:
-                conn.execute("SELECT status, available_at FROM jobs LIMIT 0")
+                conn.execute(
+                    "SELECT jobs.status, available_at, turns.phase FROM jobs JOIN turns ON turns.id=jobs.turn_id LIMIT 0"
+                )
         except psycopg.Error:
             response.status_code = 503
             return Probe(status=Status.UNAVAILABLE)
         return Probe(status=Status.OK)
 
+    install(app, settings)
     return app
 
 

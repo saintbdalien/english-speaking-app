@@ -88,7 +88,7 @@ Idempotency-Key: 00000000-0000-4000-8000-000000000002
 ```
 ```json
 {
-  "content_type": "audio/mp4",
+  "content_type": "audio/wav",
   "size_bytes": 125000,
   "purpose": "user_voice"
 }
@@ -99,12 +99,12 @@ Idempotency-Key: 00000000-0000-4000-8000-000000000002
   "id": "00000000-0000-4000-8000-000000000021",
   "upload_url": "https://<private-storage-host>/<short-lived-upload>",
   "method": "PUT",
-  "headers": {"Content-Type": "audio/mp4"},
+  "headers": {"Content-Type": "audio/wav"},
   "expires_at": "2026-01-15T10:05:00Z",
-  "max_bytes": 10000000
+  "max_bytes": 1920044
 }
 ```
-Client выполняет PUT строго с headers из ответа, без backend bearer token на storage domain. Поддерживаемые форматы и codecs закрепить contract test-ами для Android/iOS после audio spike (например AAC-LC в M4A; backend декодирует и приводит к формату STT). Object TTL и URL expiry — разные. Пока turn не принят, просроченный upload требует renewed destination/новый upload; не подменять upload_id в уже принятом turn idem request. Если ответ на POST /uploads потерялся, повторить эту мутацию с тем же ключом и body: API вернёт тот же upload ID и обновлённый URL, пока запись upload действительна. При неопределённом результате PUT повторить PUT по действительному URL. Если запись upload уже истекла, создать новый upload с новым upload key. После подтверждённого pre-accept UPLOAD_EXPIRED можно отправить тот же client_turn_id с новым upload_id: запрос не был принят и ключ не был зарезервирован. При неопределённом результате SubmitTurn сперва повторяем первоначальный запрос без изменений; менять payload можно только после достоверного подтверждения, что turn не принят.
+Client выполняет PUT строго с headers из ответа, без backend bearer token на storage domain. Для T004/T011 принимаем audio/wav, RIFF WAVE mono PCM signed 16-bit little-endian 16 kHz, заголовок 44 байта, длительность 1–60 000 мс, максимум 1 920 044 байта. Проверяем формат, размер и длительность на сервере. Object TTL и URL expiry — разные. Пока turn не принят, просроченный upload требует renewed destination/новый upload; не подменять upload_id в уже принятом turn idem request. Если ответ на POST /uploads потерялся, повторить эту мутацию с тем же ключом и body: API вернёт тот же upload ID и обновлённый URL, пока запись upload действительна. При неопределённом результате PUT повторить PUT по действительному URL. Если запись upload уже истекла, создать новый upload с новым upload key. После подтверждённого pre-accept UPLOAD_EXPIRED можно отправить тот же client_turn_id с новым upload_id: запрос не был принят и ключ не был зарезервирован. При неопределённом результате SubmitTurn сперва повторяем первоначальный запрос без изменений; менять payload можно только после достоверного подтверждения, что turn не принят.
 
 ## 3. Submit turn: voice/text, unified contract
 
