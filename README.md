@@ -7,7 +7,7 @@
 ## Как читать проект
 
 1. [Исходный бриф](docs/product/source-brief.md) — сохранён без правок; Flutter в исходнике заменён архитектурным решением [ADR-001](docs/decisions/001-technology.md).
-2. [Продукт и критерии успеха](docs/product/) — пользователь, Telegram-пилот, MVP, сценарии и метрики.
+2. [Продукт и критерии успеха](docs/product/) — пользователь, мобильный пилот, MVP, сценарии и метрики.
 3. [Архитектура KMP](docs/architecture/mobile-kmp.md) и [контракты Kotlin](docs/architecture/class-contracts.md).
 4. [Бэкенд](docs/architecture/backend.md) и [API v1](docs/architecture/api-contract.md).
 5. [Контроль качества](docs/quality/).
@@ -26,13 +26,12 @@
 | Speech-to-text | faster-whisper на своём GPU как кандидат |
 | Dialogue/corrections | Qwen или DeepSeek через сменный adapter |
 | Text-to-speech | Kokoro или Piper через сменный adapter |
-| Валидация | Первый интерфейс — Telegram-бот на 10 тестировщиках; затем Android/iOS |
+| Валидация | Первый интерфейс — Android/iOS, закрытый пилот на 10 тестировщиках |
 | Цена | Гипотеза $8/месяц, 3 дня trial; платформенные правила и экономика проверяются до запуска платежей |
 
 ```mermaid
 flowchart LR
-    A["Telegram bot"] --> B["FastAPI / conversation service"]
-    C["Android & iOS / shared KMP UI"] --> B
+    C["Android & iOS / shared KMP UI"] --> B["FastAPI / conversation service"]
     B --> D["Postgres + audio store"]
     B --> E["Background turn worker"]
     E --> F["STT adapter"]
@@ -41,7 +40,7 @@ flowchart LR
     C --> I["Local cache / pending actions"]
 ```
 
-Домен и UI клиенты используют общие Kotlin-модули; inference и ключи остаются на сервере. Нативные интерфейсы Android/iOS тонкие. Сервер не переписывается при переходе от Telegram к KMP.
+Домен и UI клиенты используют общие Kotlin-модули; inference и ключи остаются на сервере. Нативные интерфейсы Android/iOS тонкие. Сервер общий для Android и iOS.
 
 ## Приступить к разработке
 
