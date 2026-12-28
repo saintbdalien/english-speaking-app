@@ -14,6 +14,94 @@
       }
     },
     "schemas": {
+      "Attempt": {
+        "additionalProperties": false,
+        "properties": {
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "expected_version": {
+            "maximum": 2147483647.0,
+            "minimum": 1.0,
+            "title": "Expected Version",
+            "type": "integer"
+          },
+          "grade": {
+            "enum": [
+              "again",
+              "hard",
+              "good",
+              "easy"
+            ],
+            "title": "Grade",
+            "type": "string"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "grade",
+          "expected_version"
+        ],
+        "title": "Attempt",
+        "type": "object"
+      },
+      "Card": {
+        "properties": {
+          "back": {
+            "title": "Back",
+            "type": "string"
+          },
+          "due_at": {
+            "format": "date-time",
+            "title": "Due At",
+            "type": "string"
+          },
+          "explanation": {
+            "title": "Explanation",
+            "type": "string"
+          },
+          "front": {
+            "title": "Front",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "source_correction_id": {
+            "format": "uuid",
+            "title": "Source Correction Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "active",
+              "dismissed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "front",
+          "back",
+          "explanation",
+          "source_correction_id",
+          "due_at",
+          "version",
+          "state"
+        ],
+        "title": "Card",
+        "type": "object"
+      },
       "Consent": {
         "additionalProperties": false,
         "properties": {
@@ -149,6 +237,34 @@
           "purpose"
         ],
         "title": "Destination",
+        "type": "object"
+      },
+      "Due": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Card"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "Due",
         "type": "object"
       },
       "Error": {
@@ -412,6 +528,47 @@
           "audio"
         ],
         "title": "ResultDTO",
+        "type": "object"
+      },
+      "Review": {
+        "properties": {
+          "attempt_id": {
+            "format": "uuid",
+            "title": "Attempt Id",
+            "type": "string"
+          },
+          "card": {
+            "$ref": "#/components/schemas/Card"
+          },
+          "grade": {
+            "enum": [
+              "again",
+              "hard",
+              "good",
+              "easy"
+            ],
+            "title": "Grade",
+            "type": "string"
+          },
+          "review_id": {
+            "format": "uuid",
+            "title": "Review Id",
+            "type": "string"
+          },
+          "reviewed_at": {
+            "format": "date-time",
+            "title": "Reviewed At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "review_id",
+          "attempt_id",
+          "grade",
+          "reviewed_at",
+          "card"
+        ],
+        "title": "Review",
         "type": "object"
       },
       "Session": {
@@ -1071,6 +1228,7 @@
     },
     "/v1/cards/{id}": {
       "get": {
+        "operationId": "card_v1_cards__id__get",
         "parameters": [
           {
             "in": "path",
@@ -1078,6 +1236,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Id",
               "type": "string"
             }
           }
@@ -1101,14 +1260,31 @@
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Card"
                 }
               }
             },
-            "description": "актуальное состояние карточки (для sync/rebase)"
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -1117,11 +1293,12 @@
           }
         ],
         "summary": "актуальное состояние карточки (для sync/rebase)",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/v1/cards/{id}/dismiss": {
       "post": {
+        "operationId": "dismiss_v1_cards__id__dismiss_post",
         "parameters": [
           {
             "in": "path",
@@ -1129,6 +1306,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Id",
               "type": "string"
             }
           },
@@ -1138,16 +1316,55 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Idempotency-Key",
               "type": "string"
             }
           }
         ],
         "responses": {
           "200": {
-            "description": "скрыть карточку"
+            "content": {
+              "application/json": {
+                "examples": {
+                  "success": {
+                    "value": {
+                      "back": "Yesterday I went to work.",
+                      "due_at": "2026-01-16T10:03:00Z",
+                      "explanation": "После yesterday используй Past Simple: went.",
+                      "front": "Yesterday I go to work.",
+                      "id": "00000000-0000-4000-8000-000000000051",
+                      "source_correction_id": "00000000-0000-4000-8000-000000000041",
+                      "state": "dismissed",
+                      "version": 3
+                    }
+                  }
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/Card"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -1156,11 +1373,12 @@
           }
         ],
         "summary": "скрыть карточку",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/v1/cards/{id}/reviews": {
       "post": {
+        "operationId": "grade_v1_cards__id__reviews_post",
         "parameters": [
           {
             "in": "path",
@@ -1168,6 +1386,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Id",
               "type": "string"
             }
           },
@@ -1177,6 +1396,7 @@
             "required": true,
             "schema": {
               "format": "uuid",
+              "title": "Idempotency-Key",
               "type": "string"
             }
           }
@@ -1194,7 +1414,7 @@
                 }
               },
               "schema": {
-                "type": "object"
+                "$ref": "#/components/schemas/Attempt"
               }
             }
           },
@@ -1225,14 +1445,41 @@
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Review"
                 }
               }
             },
-            "description": "запись grade, расчёт интервала"
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Stale card version, dismissed card or attempt conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -1241,7 +1488,7 @@
           }
         ],
         "summary": "запись grade, расчёт интервала",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/v1/consents": {
@@ -1574,21 +1821,35 @@
     },
     "/v1/reviews/due": {
       "get": {
+        "operationId": "due_v1_reviews_due_get",
         "parameters": [
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
           {
             "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
+              "default": 20,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 80,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           }
         ],
@@ -1616,14 +1877,31 @@
                   }
                 },
                 "schema": {
-                  "type": "object"
+                  "$ref": "#/components/schemas/Due"
                 }
               }
             },
-            "description": "карточки к повторению"
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
           },
           "default": {
-            "$ref": "#/components/responses/ApiError"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Default Response"
           }
         },
         "security": [
@@ -1632,7 +1910,7 @@
           }
         ],
         "summary": "карточки к повторению",
-        "x-implemented": false
+        "x-implemented": true
       }
     },
     "/v1/sessions": {

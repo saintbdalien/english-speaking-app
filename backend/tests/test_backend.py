@@ -51,6 +51,16 @@ def test_openapi_snapshot():
     schema = generate()
     assert json.loads(Path("openapi.json").read_text()) == schema
     submit = schema["paths"]["/v1/sessions/{id}/turns"]["post"]
+    for path, method in [
+        ("/cards/{id}", "get"),
+        ("/cards/{id}/dismiss", "post"),
+        ("/cards/{id}/reviews", "post"),
+        ("/reviews/due", "get"),
+    ]:
+        operation = schema["paths"]["/v1" + path][method]
+        assert operation["x-implemented"]
+        assert operation["security"] == [{"bearer": []}]
+    assert "409" in schema["paths"]["/v1/cards/{id}/reviews"]["post"]["responses"]
     assert submit["security"] == [{"bearer": []}]
     assert "202" in submit["responses"]
     receipt = schema["paths"]["/v1/consents"]["post"]["responses"]["201"]

@@ -37,7 +37,10 @@ def create_app(settings: Settings) -> FastAPI:
                 options="-c statement_timeout=1500",
             ) as conn:
                 conn.execute(
-                    "SELECT jobs.status, available_at, turns.phase FROM jobs JOIN turns ON turns.id=jobs.turn_id LIMIT 0"
+                    """SELECT jobs.status, jobs.available_at, turns.phase, flashcards.version, reviews.grade
+                    FROM jobs JOIN turns ON turns.id=jobs.turn_id
+                    LEFT JOIN flashcards ON flashcards.learner=turns.learner
+                    LEFT JOIN reviews ON reviews.card_id=flashcards.id LIMIT 0"""
                 )
         except psycopg.Error:
             response.status_code = 503

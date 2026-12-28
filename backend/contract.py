@@ -6,8 +6,9 @@ from pathlib import Path
 
 from english_app.config import Settings
 from english_app.conversation import Consent, Destination, Start, SubmitTurn
-from english_app.dto import ErrorEnvelope, Turn
+from english_app.dto import Due, ErrorEnvelope, Review, Turn
 from english_app.main import create_app
+from english_app.reviews import Attempt
 
 
 def content(examples, schema=None):
@@ -60,6 +61,9 @@ def generate():
     Destination.model_validate(upload)
     Turn.model_validate(queued)
     Turn.model_validate(completed)
+    Due.model_validate(due)
+    Attempt.model_validate(grade)
+    Review.model_validate(review)
 
     requests = {
         "/consents": {"consent": consent},
@@ -82,6 +86,11 @@ def generate():
         ("get", "/reviews/due"): due,
         ("post", "/cards/{id}/reviews"): review,
         ("get", "/cards/{id}"): review["card"],
+        ("post", "/cards/{id}/dismiss"): {
+            **review["card"],
+            "state": "dismissed",
+            "version": 3,
+        },
         ("get", "/practice/today"): today,
         ("get", "/entitlements"): access,
     }
