@@ -3,41 +3,11 @@
 import json
 import re
 from pathlib import Path
-from typing import Literal
-from uuid import UUID
-
-from pydantic import BaseModel
 
 from english_app.config import Settings
+from english_app.conversation import Consent, Destination, Start, SubmitTurn
+from english_app.dto import ErrorEnvelope, Turn
 from english_app.main import create_app
-
-
-class Voice(BaseModel):
-    kind: Literal["voice"]
-    audio_upload_id: UUID
-
-
-class Text(BaseModel):
-    kind: Literal["text"]
-    text: str
-
-
-class SubmitTurn(BaseModel):
-    client_turn_id: UUID
-    input: Voice | Text
-    request_tts: bool
-
-
-class Error(BaseModel):
-    code: str
-    message: str | None = None
-    retryable: bool
-    request_id: str
-    details: dict
-
-
-class ErrorEnvelope(BaseModel):
-    error: Error
 
 
 def content(examples, schema=None):
@@ -85,6 +55,11 @@ def generate():
     for sample in (voice, text):
         SubmitTurn.model_validate(sample)
     ErrorEnvelope.model_validate(expired)
+    Consent.model_validate(consent)
+    Start.model_validate(session)
+    Destination.model_validate(upload)
+    Turn.model_validate(queued)
+    Turn.model_validate(completed)
 
     requests = {
         "/consents": {"consent": consent},
@@ -113,7 +88,7 @@ def generate():
     schema = create_app(Settings("postgresql://localhost/schema")).openapi()
     components = schema["components"]
     components["securitySchemes"] = {"bearer": {"type": "http", "scheme": "bearer"}}
-    for model in (SubmitTurn, ErrorEnvelope):
+    for model in (ErrorEnvelope,):
         definition = model.model_json_schema(
             ref_template="#/components/schemas/{model}"
         )
@@ -179,7 +154,27 @@ def generate():
                     {"expired": expired}, {"$ref": "#/components/schemas/ErrorEnvelope"}
                 ),
             }
-        schema["paths"].setdefault("/v1" + path, {})[method] = op
+        operations = schema["paths"].setdefault("/v1" + path, {})
+        if method in operations:
+            live = operations[method]
+            live["x-implemented"] = True
+            live["summary"] = summary
+            live["responses"].update(
+                {k: v for k, v in result.items() if k not in live["responses"]}
+            )
+            if "requestBody" in op:
+                live["requestBody"]["content"]["application/json"]["examples"] = op[
+                    "requestBody"
+                ]["content"]["application/json"]["examples"]
+            for code in codes.split("/"):
+                if (method, path) in responses:
+                    live["responses"][code]["content"]["application/json"][
+                        "examples"
+                    ] = result[code]["content"]["application/json"]["examples"]
+            if method == "post" and path.endswith("/turns"):
+                live["responses"]["202"]["headers"] = result["202"]["headers"]
+        else:
+            operations[method] = op
     return schema
 
 
