@@ -12,4 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "EnglishSpeaking"
-include(":androidApp", ":composeApp", ":core:platform")
+include(":androidApp", ":composeApp", ":core:platform", ":core:model", ":core:domain", ":core:data")

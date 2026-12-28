@@ -1,8 +1,10 @@
-# Mobile — T009
+# Mobile — T009, T010
 
 Минимальный экран Compose из `:composeApp` показывает заголовок и имя ОС.
 `:core:platform` читает версию Android или имя системы через UIKit. Хосты
-только открывают экран. Для запуска не требуются сервер и разрешения.
+только открывают экран. Для стартового экрана сервер не требуется.
+Android запрашивает INTERNET для клиента API. Автоматический backup отключён
+для локальных данных сессии.
 
 ## Сборка
 
@@ -17,7 +19,7 @@ AGP 8.11.1, Compose Multiplatform 1.9.3. Сверяйте с
 ### Android
 
 ```sh
-./gradlew :composeApp:testDebugUnitTest :androidApp:assembleDebug
+./gradlew :core:domain:testDebugUnitTest :core:data:testDebugUnitTest :composeApp:testDebugUnitTest :androidApp:assembleDebug
 adb install -r androidApp/build/outputs/apk/debug/androidApp-debug.apk
 adb shell am start -n app.engtutor.android/.MainActivity
 ```
@@ -33,7 +35,7 @@ adb shell am start -n app.engtutor.android/.MainActivity
 `Tutor` через Gradle. Для iOS устройства настройте свою подпись в Xcode.
 
 ```sh
-./gradlew :composeApp:iosSimulatorArm64Test
+./gradlew :core:domain:iosSimulatorArm64Test :core:data:iosSimulatorArm64Test :composeApp:iosSimulatorArm64Test
 xcodebuild -project iosApp/TutorApp.xcodeproj -scheme TutorApp \
   -configuration Debug -destination 'generic/platform=iOS Simulator' \
   -derivedDataPath build/ios ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
@@ -41,6 +43,32 @@ xcodebuild -project iosApp/TutorApp.xcodeproj -scheme TutorApp \
 
 Для запуска в Xcode откройте `iosApp/TutorApp.xcodeproj`, выберите
 `TutorApp`, iPhone Simulator и Run.
+
+## T010. Прогресс практики
+
+`:composeApp` собирает `AppGraph` через `androidAppGraph` или `iosAppGraph`.
+При создании сессии нужны HTTPS-адрес сервиса без пути, непрозрачный ID аккаунта
+и функция получения access token из памяти. Хост сможет создать граф после
+входа. Bootstrap-экран работает автономно. Маршрут `GET /v1/practice/today`
+в [OpenAPI](../backend/openapi.json) пока имеет `x-implemented: false`.
+
+- `:core:model` хранит неизменяемый снимок прогресса. `:core:domain` объявляет
+  порт наблюдения и обновления и типизированные ошибки.
+- `:core:data` получает ответ через Ktor (OkHttp и Darwin), читает DTO через
+  kotlinx.serialization и обновляет одну строку SQLDelight на аккаунт.
+  `observeToday()` отдаёт последний снимок с датой сервера. При ошибке обновления
+  дата может быть вчерашней. Подтверждённая речь и оценка хранятся отдельно.
+  Это проверка драйверов и схемы v1. Миграция понадобится при первом изменении схемы.
+- `:core:platform` хранит refresh token в Keychain с доступом на разблокированном
+  устройстве или в шифротексте Android SharedPreferences с ключом Android Keystore.
+  Перед сменой аккаунта остановите сбор потоков и обновления, вызовите
+  `session.clearCache()` вне главного потока, `tokens.clear()` и закройте граф.
+  Обработка входа и обновления токенов относится к T015.
+
+Unit-тесты используют Ktor MockEngine. Android JVM дополнительно сравнивает
+пример с backend/openapi.json и проверяет SQLite на JDBC-драйвере. На тестовом
+устройстве отдельно проверьте `save → load → save → load → clear → load`
+на фиктивных значениях. Последнее чтение должно вернуть null.
 
 ## Smoke
 
