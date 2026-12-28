@@ -1,40 +1,74 @@
-"""Offline worker wiring probe; no API imports or live queue consumption."""
+"""Worker composition root. The API never imports native inference libraries."""
 
 import asyncio
-from typing import Protocol
+import sys
+from pathlib import Path
+
+from .inference import Fake, InferenceError, Pipeline
 
 
-class SpeechToText(Protocol):
-    async def transcribe(self, audio_ref: str) -> str: ...
+class LocalProcess:
+    """Kill native inference on cancellation; pass payloads via private pipes."""
 
+    def __init__(self, root: Path):
+        self.root = root.resolve()
 
-class ConversationModel(Protocol):
-    async def respond(self, transcript: str) -> str: ...
+    async def _invoke(self, stage: str, data: bytes) -> bytes:
+        child = await asyncio.create_subprocess_exec(
+            str(self.root / ".venv/bin/python"),
+            "-m",
+            "english_app.local",
+            stage,
+            str(self.root),
+            cwd=self.root,
+            env={
+                "PYTHONPATH": str(Path(__file__).resolve().parents[1]),
+                "PYTHONDONTWRITEBYTECODE": "1",
+            },
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        try:
+            output, _ = await child.communicate(data)
+            if child.returncode:
+                raise RuntimeError("Local provider unavailable")
+            return output
+        finally:
+            if child.returncode is None:
+                try:
+                    child.kill()
+                except ProcessLookupError:
+                    pass
+                await child.wait()
 
-
-class TextToSpeech(Protocol):
-    async def synthesize(self, text: str) -> str: ...
-
-
-class StubInference:
-    async def transcribe(self, audio_ref: str) -> str:
-        return "Good morning!"
+    async def transcribe(self, audio: bytes) -> str:
+        return (await self._invoke("stt", audio)).decode()
 
     async def respond(self, transcript: str) -> str:
-        return "How are you today?"
+        return (await self._invoke("llm", transcript.encode())).decode()
 
-    async def synthesize(self, text: str) -> str:
-        return "stub://reply"
+    async def synthesize(self, text: str) -> bytes:
+        return await self._invoke("tts", text.encode())
 
 
-async def run_probe(
-    stt: SpeechToText, model: ConversationModel, tts: TextToSpeech
-) -> str:
-    transcript = await stt.transcribe("stub://input")
-    reply = await model.respond(transcript)
-    return await tts.synthesize(reply)
+def local_pipeline(env_dir: str | Path) -> Pipeline:
+    local = LocalProcess(Path(env_dir))
+    return Pipeline(local, local, local, attempt_timeout=15)
+
+
+async def probe() -> None:
+    fake = Fake()
+    result = await Pipeline(fake, fake, fake).run(text="Yesterday I go to work.")
+    if not result.audio or not result.reply.corrections:
+        raise InferenceError("PROBE_FAILED")
+    print("ok")
 
 
 if __name__ == "__main__":
-    fake = StubInference()
-    print(asyncio.run(run_probe(fake, fake, fake)))
+    if len(sys.argv) == 1:
+        asyncio.run(probe())
+    else:
+        # Explicit local diagnostic with a synthetic text input only.
+        result = asyncio.run(local_pipeline(sys.argv[1]).run(text="How are you?"))
+        print("reply_valid=true", "audio_available=", result.audio is not None)
