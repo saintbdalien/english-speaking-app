@@ -10,7 +10,7 @@ try VNImageRequestHandler(url: imageURL, options: [:]).perform([request])
 let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
 let text = lines.joined(separator: " ").lowercased()
 print("Simulator text: \(text)")
-for phrase in ["english speaking", "ready on ios"] {
+for phrase in ["english speaking", "get started"] {
     guard text.contains(phrase) else {
         print("Missing expected text: \(phrase)")
         exit(1)
