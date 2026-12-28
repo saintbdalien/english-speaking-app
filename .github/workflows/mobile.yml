@@ -26,7 +26,7 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platforms;android-36 build-tools;35.0.0'
-      - run: ./gradlew :core:domain:testDebugUnitTest :core:data:testDebugUnitTest :composeApp:testDebugUnitTest :androidApp:assembleDebug
+      - run: ./gradlew :core:platform:testDebugUnitTest :core:domain:testDebugUnitTest :core:data:testDebugUnitTest :composeApp:testDebugUnitTest :androidApp:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: android-debug
@@ -52,7 +52,7 @@ jobs:
         with:
           xcode-version: '26.0.1'
       - run: xcodebuild -version
-      - run: ./gradlew :core:domain:iosSimulatorArm64Test :core:data:iosSimulatorArm64Test :composeApp:iosSimulatorArm64Test
+      - run: ./gradlew :core:platform:iosSimulatorArm64Test :core:domain:iosSimulatorArm64Test :core:data:iosSimulatorArm64Test :composeApp:iosSimulatorArm64Test
       - run: >-
           xcodebuild -project iosApp/TutorApp.xcodeproj -scheme TutorApp
           -configuration Debug -destination 'generic/platform=iOS Simulator'

@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_name">English Speaking</string>
+    <string name="welcome_heading">Speak a little\nevery day.</string>
+    <string name="welcome_body">Build up to ten minutes of English a day with short prompts you can answer out loud.</string>
+    <string name="welcome_cta">Get started</string>
+    <string name="privacy">Practice privately. Your microphone stays off.</string>
+    <string name="home_title">Today’s practice</string>
+    <string name="daily_goal">Daily speaking goal</string>
+    <string name="progress">%1$s of %2$s</string>
+    <string name="progress_label">%1$s of %2$s spoken today, in minutes and seconds</string>
+    <string name="empty_progress">0 of 10 minutes</string>
+    <string name="guest_hint">Speaking time is tracked in recorded conversations. You can practice aloud here without recording.</string>
+    <string name="loading">Checking your progress…</string>
+    <string name="offline">You’re offline. You can still practice aloud.</string>
+    <string name="signin">Sign in again to see your progress.</string>
+    <string name="error">Couldn’t load your progress. You can still practice aloud.</string>
+    <string name="retry">Try again</string>
+    <string name="topic">Small talk</string>
+    <string name="lesson_title">A day to remember</string>
+    <string name="lesson_info">Two questions about something that made you smile.</string>
+    <string name="start">Start practice</string>
+    <string name="back">Back</string>
+    <string name="first">Question 1 of 2</string>
+    <string name="second">Question 2 of 2</string>
+    <string name="first_prompt">What made you smile yesterday?</string>
+    <string name="second_prompt">Why did that moment stand out?</string>
+    <string name="hint">Try starting with</string>
+    <string name="first_hint">“Yesterday, I smiled when…”</string>
+    <string name="second_hint">“I’ll remember it because…”</string>
+    <string name="session_note">Say your answer out loud. This exercise runs without recording.</string>
+    <string name="next_question">Next question</string>
+    <string name="finish">Finish practice</string>
+    <string name="summary">Practice complete</string>
+    <string name="recap">You covered two questions about yesterday. Next time, try telling the story in the present tense.</string>
+    <string name="done">Back to home</string>
+</resources>

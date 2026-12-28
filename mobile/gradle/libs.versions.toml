@@ -10,6 +10,9 @@ compileSdk = "36"
 minSdk = "24"
 
 [libraries]
+compose-material = { module = "org.jetbrains.compose.material3:material3", version = "1.9.0" }
+compose-back = { module = "org.jetbrains.compose.ui:ui-backhandler", version.ref = "compose" }
+compose-preview = { module = "org.jetbrains.compose.components:components-ui-tooling-preview", version.ref = "compose" }
 sqldelight-flow = { module = "app.cash.sqldelight:coroutines-extensions", version.ref = "sqldelight" }
 coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
 coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
