@@ -9,7 +9,7 @@
 | Mobile Core | [mobile-core.md](mobile-core.md) | mobile core, native adapters, build config |
 | Mobile UI | [mobile-ui.md](mobile-ui.md) | compose UI, features, state presentation |
 | Backend | [backend.md](backend.md) | FastAPI, auth, storage, API and DB contracts |
-| AI & Bot | [ai-bot.md](ai-bot.md) | inference adapters, bot, evaluation |
+| AI Inference | [ai-inference.md](ai-inference.md) | inference adapters, evaluation |
 | QA & Release | [qa-release.md](qa-release.md) | checks, test evidence, release, observability |
 
 ## Передача задачи
@@ -23,8 +23,8 @@
 
 ## Граф исполнения
 
-- Старт: Product T001 → time-boxed пилотный протокол; Backend T002 и AI & Bot T003 после определения контракта (T002).
-- После backend bootstrap AI-пайплайн, conversation, review, Telegram UX — последовательно по зависимости; Android/iOS spike может идти параллельно, поскольку не зависит от готовой inference.
+- Старт: Product T001 → time-boxed пилотный протокол; Backend T002, Mobile Core T009; AI Inference T003 после T002.
+- После backend bootstrap AI-пайплайн и conversation идут по зависимости; T011 и T012 параллельны, затем T013 связывает мобильный клиент с backend.
 - KMP Core и UI имеют общий contract, но UI реализует feature screens после core stubs. Shared version catalog и API контракт меняет только назначенный owner.
 - QA проверяет каждый этап, не подменяет evidence словами «вроде работает»; Coordinator решает go/no-go.
 - Release-agent не жмёт merge и не пушит тег непроверенной сборки. Каждый новый stage сопровождается GitHub PR/release и changelog.
