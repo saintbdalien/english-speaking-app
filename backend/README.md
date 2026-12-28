@@ -46,3 +46,50 @@ Rollback 001 удаляет очередь. Перед откатом вне в�
 `uv run --locked python -m english_app.worker` запускает отдельную
 диагностику STT → dialogue → TTS на заглушках с синтетическим входом.
 Потребитель очереди и сохранение результатов входят в T004.
+
+### T003. Локальные адаптеры
+
+Диагностика без аргументов использует `Fake` и печатает `ok`. Для отдельной
+среды на macOS arm64 нужны Python 3.12 и uv. Нативные зависимости
+изолированы от FastAPI и CI. В каталоге `backend/`:
+
+```bash
+export BENCH=/private/tmp/eng-bench-env
+mkdir -p "$BENCH"
+uv venv --python 3.12 "$BENCH/.venv"
+uv pip install --python "$BENCH/.venv/bin/python" --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/metal -r requirements-local.txt
+curl -fL https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en.bin -o "$BENCH/whisper-base.en.bin"
+curl -fL https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/resolve/main/qwen2.5-0.5b-instruct-q4_0.gguf -o "$BENCH/qwen2.5-0.5b-instruct-q4_0.gguf"
+shasum -a 256 "$BENCH"/*.gguf "$BENCH"/*.bin
+```
+
+Сверьте SHA-256 с LFS в карточках файлов
+[Whisper base.en, MIT](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-base.en.bin)
+и [Qwen 2.5 0.5B Instruct Q4_0, Apache 2.0](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/blob/main/qwen2.5-0.5b-instruct-q4_0.gguf).
+Для синтеза используется [eSpeak NG](https://github.com/espeak-ng/espeak-ng)
+(GPL-3.0). Локальный smoke c синтетическим текстом:
+`uv run --locked python -m english_app.worker "$BENCH"`.
+В ограниченной среде macOS инициализация llama_context может завершиться
+ошибкой. Проверка структуры JSON и вхождения исходного фрагмента не
+гарантирует педагогическую точность. Профиль предназначен для эксперимента.
+
+В worker выберите `english_app.worker.local_pipeline(env_dir)` или передайте
+три реализации в `english_app.inference.Pipeline`. Метод
+`await pipeline.run(text="Hello", request_tts=False)` обходит STT.
+Для голоса передайте `audio=wav_bytes` (PCM16 mono 16 kHz, до 60 секунд,
+до 10 MB) после проверки согласия и владения. `inspect_audio` возвращает
+длину записи. Проверка цифровой тишины не измеряет время активной речи.
+Этапы `transcribe`, `respond` и `synthesize` доступны отдельно
+для контрольных точек worker. При таком вызове внешний worker отвечает
+за общий дедлайн и проверку отмены между этапами.
+
+На весь `run` выделено 15 секунд. Временная ошибка `Transient` или таймаут
+этапа разрешает до двух повторов с jitter в пределах общего срока.
+Невалидный ответ модели допускает один повтор. Ошибка синтеза или истечение
+его лимита (2 секунды) сохраняет ответ и даёт `audio=None`.
+Для отмены используйте `Task.cancel()`. Локальные адаптеры загружают модели
+в дочерних процессах на каждом этапе, при отмене worker завершает процесс.
+Холодный старт может превысить бюджет. Входные данные передаются через
+анонимные каналы, без записи в файлы и командную строку.
+
+[Методика и результаты сравнения моделей](../docs/decisions/004-inference.md). Проверка расчётов без моделей — `python -m unittest discover -s benchmark`.
