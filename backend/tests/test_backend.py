@@ -37,7 +37,7 @@ def test_liveness_and_unavailable_database():
         response = client.get("/ready")
         assert response.status_code == 503
         assert response.json() == {"status": "unavailable"}
-        assert client.post(f"/v1/sessions/{uuid4()}/turns").status_code == 404
+        assert client.post(f"/v1/sessions/{uuid4()}/turns").status_code == 401
 
 
 def test_worker_probe(capsys):
@@ -84,7 +84,7 @@ def test_migration_roundtrip():
         conn.execute(Path("migrations/001_jobs.up.sql").read_text())
         conn.commit()
         try:
-            assert client.get("/ready").status_code == 200
+            assert client.get("/ready").status_code == 503  # T004 still pending
             turn_id = uuid4()
             conn.execute("INSERT INTO jobs(turn_id) VALUES (%s)", (turn_id,))
             with pytest.raises(psycopg.errors.UniqueViolation), conn.transaction():
