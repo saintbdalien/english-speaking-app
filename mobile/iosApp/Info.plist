@@ -4,5 +4,7 @@
 <dict>
     <key>CADisableMinimumFrameDurationOnPhone</key>
     <true/>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>Record your English answer when you tap the microphone. You can listen before sending.</string>
 </dict>
 </plist>
