@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T005: карточки из исправлений, дедупликация, due/review/dismiss API и серверное расписание; 57 тестов прошли.
 - T012: общий Compose shell, тема, адаптивные состояния и локализованные строки; Android emulator и iOS simulator smoke прошли.
 - T004: FastAPI разговоры с consent, приватной загрузкой WAV, durable worker, результатом и прогрессом; 40 тестов и локальный реальный голосовой smoke прошли.
 - T003: STT/LLM/TTS ports, детерминированные fake adapters, offline benchmark и локальная сквозная проверка. Модель коррекции для пилота требует доработки; 30 backend и 4 benchmark теста прошли.
