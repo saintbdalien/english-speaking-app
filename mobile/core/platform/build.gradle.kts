@@ -7,8 +7,15 @@ kotlin {
     androidTarget()
     iosArm64()
     iosSimulatorArm64()
-    sourceSets.commonMain.dependencies { implementation(libs.coroutines.core) }
-    sourceSets.commonTest.dependencies { implementation(kotlin("test")) }
+    sourceSets.commonMain.dependencies {
+        api(project(":core:model"))
+        api(libs.coroutines.core)
+    }
+    sourceSets.androidMain.dependencies { implementation(libs.activityHost) }
+    sourceSets.commonTest.dependencies {
+        implementation(kotlin("test"))
+        implementation(libs.coroutines.test)
+    }
 }
 
 android {
