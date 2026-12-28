@@ -115,12 +115,12 @@ def turn(upload=None):
 def db():
     url = os.environ["TEST_DATABASE_URL"]
     with psycopg.connect(url, autocommit=True) as db:
-        for i in ("001_jobs", "002_conversation"):
+        for i in ("001_jobs", "002_conversation", "003_reviews"):
             db.execute(Path(f"migrations/{i}.up.sql").read_text())
         try:
             yield db
         finally:
-            for i in ("002_conversation", "001_jobs"):
+            for i in ("003_reviews", "002_conversation", "001_jobs"):
                 db.execute(Path(f"migrations/{i}.down.sql").read_text())
 
 
@@ -453,3 +453,288 @@ def test_invalid_timezone(db):
         with pytest.raises(ValueError):
             provision(db, secrets.token_urlsafe(32), zone)
     assert db.execute("SELECT count(*) FROM learners").fetchone() == (0,)
+
+
+def test_review_migration_roundtrip(users, settings, db):
+    user, _ = users
+    user.consent()
+    sid = user.start()
+    pending = user.send(sid, turn())
+    drain(settings)
+    card = user.get("/turns/" + pending["id"])["result"]["corrections"][0]["card_id"]
+    assert card
+    body = grade()
+    user.post(f"/cards/{card}/reviews", body, 201, body["attempt_id"])
+    db.execute(Path("migrations/003_reviews.down.sql").read_text())
+    try:
+        assert user.client.get("/ready").status_code == 503
+        assert db.execute(
+            "SELECT to_regclass('reviews'),to_regclass('flashcards')"
+        ).fetchone() == (None, None)
+        assert not db.execute(
+            "SELECT 1 FROM receipts WHERE operation='grade'"
+        ).fetchone()
+        retained = user.get("/turns/" + pending["id"])["result"]["corrections"][0]
+        assert retained["card_id"] is None
+        assert retained["corrected"]
+    finally:
+        db.execute(Path("migrations/003_reviews.up.sql").read_text())
+    assert user.client.get("/ready").status_code == 200
+
+
+def complete_card(user, settings, sid, adapter=None):
+    item = user.send(sid, turn())
+    drain(settings, adapter)
+    return user.get("/turns/" + item["id"])["result"]["corrections"][0]
+
+
+def grade(version=1, value="good"):
+    return {"attempt_id": key(), "grade": value, "expected_version": version}
+
+
+def test_review_idempotency_scope_and_privacy(users, settings, db):
+    a, b = users
+    for learner in users:
+        learner.consent()
+    sid = a.start()
+    source = complete_card(a, settings, sid)
+    assert source["card_id"]
+    path = "/cards/" + source["card_id"]
+    due = a.get("/reviews/due?limit=1")
+    assert due["next_cursor"] is None
+    assert due["items"] == [a.get(path)]
+    assert b.get("/reviews/due")["items"] == []
+    assert due["items"][0]["source_correction_id"] == source["id"]
+    b.get(path, 404)
+    b.post(path + "/dismiss", status=404)
+    b_attempt = grade()
+    b.post(path + "/reviews", b_attempt, 404, b_attempt["attempt_id"])
+    body = grade()
+
+    def apply(_):
+        return a.post(path + "/reviews", body, 201, body["attempt_id"])
+
+    with ThreadPoolExecutor(2) as pool:
+        first, replay = pool.map(apply, range(2))
+    assert first == replay
+    assert a.get("/practice/today")["completed_text_turns"] == 1
+    assert a.get("/practice/today")["confirmed_voice_seconds"] == 0
+    assert first["card"]["version"] == 2
+    assert a.get("/reviews/due")["items"] == []
+    assert complete_card(a, settings, sid)["card_id"] == source["card_id"]
+    assert a.get(path) == first["card"]
+    a.post(path + "/reviews", {**body, "grade": "again"}, 409, body["attempt_id"])
+    stale = grade()
+    issue = a.post(path + "/reviews", stale, 409, stale["attempt_id"])["error"]
+    assert issue["code"] == "STALE_CARD_VERSION"
+    assert issue["details"] == {"current_version": 2}
+    assert a.get(path) == first["card"]
+    assert db.execute("SELECT COUNT(*) FROM reviews").fetchone() == (1,)
+    assert db.execute("SELECT COUNT(*) FROM flashcards").fetchone() == (1,)
+    other = complete_card(b, settings, b.start())
+    assert other["card_id"] != source["card_id"]
+    a.post("/cards/" + other["card_id"] + "/reviews", body, 409, body["attempt_id"])
+    a.client.delete("/v1/me", headers={**a.auth, "Idempotency-Key": key()})
+    assert db.execute("SELECT COUNT(*) FROM reviews").fetchone() == (0,)
+    assert db.execute("SELECT COUNT(*) FROM flashcards").fetchone() == (1,)
+    assert db.execute(
+        "SELECT COUNT(*) FROM receipts WHERE operation='grade'"
+    ).fetchone() == (0,)
+    assert b.get("/cards/" + other["card_id"])["version"] == 1
+
+
+def test_dismissed_card_survives_repeat(users, settings, db):
+    user, _ = users
+    user.consent()
+    sid = user.start()
+    correction = complete_card(user, settings, sid)
+    path = "/cards/" + correction["card_id"]
+    token = key()
+    dismissed = user.post(path + "/dismiss", idem=token)
+    assert dismissed["state"] == "dismissed"
+    assert dismissed["version"] == 2
+    assert user.post(path + "/dismiss", idem=token) == dismissed
+    assert user.post(path + "/dismiss") == dismissed
+    assert complete_card(user, settings, sid)["card_id"] == correction["card_id"]
+    assert user.get("/reviews/due")["items"] == []
+    assert user.get(path) == dismissed
+    assert (
+        user.get(f"/sessions/{sid}/turns")["items"][1]["result"]["corrections"][0]
+        == correction
+    )
+    body = grade(2)
+    user.post(path + "/reviews", body, 409, body["attempt_id"])
+    assert db.execute("SELECT COUNT(*) FROM reviews").fetchone() == (0,)
+
+
+def test_card_creation_gate_and_paging(users, settings, db):
+    from english_app.inference import Reply
+
+    class Model(Fake):
+        async def respond(self, transcript):
+            if transcript.startswith("Already"):
+                return Reply(reply_text="Yes.", corrections=()).model_dump_json()
+            sample = Reply.model_validate_json(
+                await super().respond(transcript)
+            ).corrections[0]
+            options = [
+                sample.model_copy(update={"card_eligible": False}),
+                sample.model_copy(update={"original": "work", "corrected": "worked"}),
+                sample.model_copy(
+                    update={"original": "go to work", "corrected": "went to work"}
+                ),
+            ]
+            return Reply(
+                reply_text="Great.", corrections=tuple(options)
+            ).model_dump_json()
+
+    user, _ = users
+    user.consent()
+    sid = user.start()
+    item = user.send(sid, turn())
+    drain(settings, Model())
+    corrections = user.get("/turns/" + item["id"])["result"]["corrections"]
+    assert corrections[0]["card_id"] is None
+    assert corrections[1]["card_id"] and corrections[2]["card_id"]
+    # Both rows are issued by a single commit with the same due_at.
+    tied = db.execute("SELECT id,due_at FROM flashcards ORDER BY id").fetchall()
+    assert len(tied) == 2 and tied[0][1] == tied[1][1]
+    first = user.get("/reviews/due?limit=1")
+    assert str(tied[0][0]) == first["items"][0]["id"]
+    assert first["next_cursor"]
+    path = "/cards/" + first["items"][0]["id"]
+    response = grade()
+    user.post(path + "/reviews", response, 201, response["attempt_id"])
+    params = {"limit": 1, "cursor": first["next_cursor"]}
+    page = user.client.get("/v1/reviews/due", params=params, headers=user.auth).json()
+    assert page["next_cursor"] is None
+    assert len(page["items"]) == 1
+    assert page["items"][0]["id"] == str(tied[1][0])
+    assert page["items"][0]["id"] != first["items"][0]["id"]
+    body = turn()
+    body["input"]["text"] = "Already correct."
+    user.send(sid, body)
+    drain(settings, Model())
+    assert db.execute("SELECT count(*) FROM flashcards").fetchone() == (2,)
+    user.get("/reviews/due?cursor=invalid", 422)
+    user.get("/reviews/due?limit=0", 422)
+    user.get("/reviews/due?limit=101", 422)
+    user.consent(False)
+    user.get("/reviews/due", 403)
+
+
+def test_parallel_attempts_and_offline_replay(users, settings, db):
+    user, _ = users
+    user.consent()
+    sid = user.start()
+    data = turn()
+    item = user.send(sid, data)
+    drain(settings)
+    correction = user.send(sid, data)["result"]["corrections"][0]
+    assert correction["card_id"]
+    assert item["id"] == user.send(sid, data)["id"]
+    path = "/cards/" + correction["card_id"]
+    attempts = [grade(), grade(value="easy")]
+
+    def submit(payload):
+        return user.client.post(
+            "/v1" + path + "/reviews",
+            headers={**user.auth, "Idempotency-Key": payload["attempt_id"]},
+            json=payload,
+        )
+
+    with ThreadPoolExecutor(2) as pool:
+        results = list(pool.map(submit, attempts))
+    assert sorted(result.status_code for result in results) == [201, 409]
+    winner = next(result for result in results if result.status_code == 201)
+    stale = next(result for result in results if result.status_code == 409)
+    assert stale.json()["error"]["details"] == {"current_version": 2}
+    assert db.execute("SELECT COUNT(*) FROM reviews").fetchone() == (1,)
+    assert db.execute("SELECT version FROM flashcards").fetchone() == (2,)
+    user.post(path + "/reviews", grade(2), 422, key())
+    update = grade(2, "again")
+    second = user.post(path + "/reviews", update, 201, update["attempt_id"])
+    original = winner.json()
+    replay = submit(attempts[results.index(winner)]).json()
+    assert replay["review_id"] == original["review_id"]
+    assert replay["reviewed_at"] == original["reviewed_at"]
+    assert replay["card"] == second["card"]
+    assert replay["grade"] == original["grade"]
+    assert replay["attempt_id"] == original["attempt_id"]
+    db.execute("DELETE FROM receipts WHERE operation='grade'")
+    assert submit(attempts[results.index(winner)]).json() == replay
+    assert (
+        submit({**attempts[results.index(winner)], "grade": "hard"}).status_code == 409
+    )
+    assert db.execute("SELECT COUNT(*) FROM reviews").fetchone() == (2,)
+    assert db.execute("SELECT COUNT(*) FROM flashcards").fetchone() == (1,)
+
+
+def test_card_creation_is_atomic(users, settings, db):
+    user, _ = users
+    user.consent()
+    sid = user.start()
+    sent = user.send(sid, turn())
+    # A DB failure during terminal publication must roll back card creation too.
+    db.execute(
+        "ALTER TABLE turns ADD CONSTRAINT fail_finalize CHECK(status!='completed')"
+    )
+    with pytest.raises(psycopg.errors.CheckViolation):
+        drain(settings)
+    assert db.execute("SELECT count(*) FROM flashcards").fetchone() == (0,)
+    db.execute("ALTER TABLE turns DROP CONSTRAINT fail_finalize")
+    db.execute("UPDATE jobs SET lease_until=now()-interval '1 second'")
+    drain(settings)
+    done = user.get("/turns/" + sent["id"])
+    assert done["result"]["corrections"][0]["card_id"]
+    assert db.execute("SELECT count(*) FROM flashcards").fetchone() == (1,)
+
+
+def test_normalized_repeat_policy_and_stored_intervals(users, settings, db):
+    from english_app.inference import Reply
+
+    class Variation(Fake):
+        async def respond(self, transcript):
+            base = Reply.model_validate_json(
+                await super().respond(turn()["input"]["text"])
+            )
+            first = base.corrections[0]
+            variants = (
+                first.model_copy(
+                    update={
+                        "original": transcript,
+                        "corrected": "  " + first.corrected.swapcase() + "  ",
+                    }
+                ),
+            )
+            return Reply(
+                reply_text="Try again.", corrections=variants
+            ).model_dump_json()
+
+    user, _ = users
+    user.consent()
+    sid = user.start()
+    original = complete_card(user, settings, sid)
+    path = "/cards/" + original["card_id"]
+    attempt = grade()
+    reviewed = user.post(path + "/reviews", attempt, 201, attempt["attempt_id"])
+    record = db.execute("""
+        SELECT prior_stage,next_stage,prior_version,scheduler_version,
+               next_due_at-reviewed_at
+        FROM reviews""").fetchone()
+    from datetime import timedelta
+
+    assert record == (0, 1, 1, 1, timedelta(days=1))
+    first = original["original"]
+    body = turn()
+    body["input"]["text"] = "   ".join(first.upper().split())
+    sent = user.send(sid, body)
+    drain(settings, Variation())
+    done = user.get("/turns/" + sent["id"])
+    again = done["result"]["corrections"][0]
+    assert again["id"] != original["id"]
+    assert again["card_id"] == original["card_id"]
+    assert user.get(path) == reviewed["card"]
+    assert db.execute("SELECT COUNT(*) FROM flashcards").fetchone() == (1,)
+    assert db.execute("SELECT COUNT(*) FROM reviews").fetchone() == (1,)
+    assert user.get("/practice/today")["completed_text_turns"] == 2

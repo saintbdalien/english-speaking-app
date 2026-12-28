@@ -6,6 +6,8 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
+from .schedule import Grade
+
 
 class Error(BaseModel):
     code: str
@@ -98,3 +100,27 @@ class Today(BaseModel):
     estimated_voice_seconds: int
     goal_voice_seconds: int
     completed_text_turns: int
+
+
+class Card(BaseModel):
+    id: UUID
+    front: str
+    back: str
+    explanation: str
+    source_correction_id: UUID
+    due_at: datetime
+    version: int
+    state: Literal["active", "dismissed"]
+
+
+class Due(BaseModel):
+    items: list[Card]
+    next_cursor: str | None
+
+
+class Review(BaseModel):
+    review_id: UUID
+    attempt_id: UUID
+    grade: Grade
+    reviewed_at: datetime
+    card: Card

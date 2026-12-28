@@ -6,12 +6,21 @@ from typing import Annotated
 from uuid import UUID, uuid4
 
 import psycopg
-from fastapi import APIRouter, Depends, FastAPI, Header, Request, Response, Security
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    Header,
+    Query,
+    Request,
+    Response,
+    Security,
+)
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from . import dto
+from . import dto, reviews
 from .conversation import (
     Consent,
     Conversation,
@@ -24,12 +33,13 @@ from .conversation import (
 from .database import connect
 from .inference import InferenceError
 from .media import MAX_BYTES, allowed, measure
+from .schedule import Scheduler
 
 Key = Annotated[UUID, Header(alias="Idempotency-Key")]
 bearer = HTTPBearer(auto_error=False, scheme_name="bearer")
 
 
-def problem(status, code):
+def problem(status, code, details=None):
     retryable = status >= 500 or code == "RATE_LIMITED"
     headers = {"Cache-Control": "no-store"}
     if status == 401:
@@ -41,7 +51,7 @@ def problem(status, code):
             "error": {
                 "code": code,
                 "retryable": retryable,
-                "details": {},
+                "details": details or {},
                 "request_id": str(uuid4()),
             }
         },
@@ -67,7 +77,7 @@ def install(app: FastAPI, settings):
 
     @app.exception_handler(Failure)
     async def failure(request, error):
-        return problem(error.status, error.code)
+        return problem(error.status, error.code, error.details)
 
     @app.exception_handler(RequestValidationError)
     async def validation(request, error):
@@ -150,6 +160,38 @@ def install(app: FastAPI, settings):
     @api.get("/practice/today", response_model=dto.Today)
     def progress(actor: Auth):
         return actor.today()
+
+    scheduler = Scheduler()
+
+    @api.get("/reviews/due", response_model=dto.Due)
+    def due(
+        actor: Auth,
+        limit: Annotated[int, Query(ge=1, le=100)] = 20,
+        cursor: Annotated[str | None, Query(max_length=80)] = None,
+    ):
+        return reviews.due(actor, limit, cursor)
+
+    @api.get("/cards/{id}", response_model=dto.Card)
+    def card(actor: Auth, id: UUID):
+        return reviews.get_card(actor, id)
+
+    @api.post("/cards/{id}/dismiss", response_model=dto.Card)
+    def dismiss(actor: Auth, id: UUID, key: Key):
+        return reviews.dismiss(actor, id, key)
+
+    @api.post(
+        "/cards/{id}/reviews",
+        response_model=dto.Review,
+        status_code=201,
+        responses={
+            409: {
+                "model": dto.ErrorEnvelope,
+                "description": "Stale card version, dismissed card or attempt conflict",
+            }
+        },
+    )
+    def grade(actor: Auth, id: UUID, key: Key, body: reviews.Attempt):
+        return reviews.review(actor, id, key, body, scheduler)
 
     app.include_router(api)
 

@@ -257,6 +257,18 @@ Idempotency-Key: 00000000-0000-4000-8000-000000000005
 
 Grade: `again | hard | good | easy`. Card state: `active | dismissed`. Повтор той же оценки с тем же attempt_id **не** меняет due_at/version повторно. При stale expected_version и новом attempt_id — 409 STALE_CARD_VERSION, `details.current_version` и GET /cards/{id}; пользователь может согласиться оценить заново с актуальной version и новым attempt_id. Нельзя незаметно повторно записать grade с новым ID. Offline — хранить локальный pending attempt и не показывать серверный due_at как подтверждённый до sync. Dismiss (idempotent) исключает card из due и не уничтожает correction history.
 
+**Правила синхронизации T005.** Операции требуют действующего согласия.
+Новая активная карточка появляется сразу при фиксации реплики. Принимаются только
+проверенные по схеме исправления с `card_eligible=true` и различимыми исходным
+и исправленным фрагментами. Для сопоставления внутри аккаунта сервер применяет
+NFKC, Unicode case folding и сворачивает пробелы в паре original / corrected.
+Дубликат ссылается на прежнюю карточку, включая скрытую, без сброса расписания.
+
+- `GET /v1/reviews/due` возвращает до `limit` активных карточек, срок которых наступил. Диапазон 1–100, по умолчанию 20. Порядок по `due_at`, затем UUID. Передавайте непрозрачный `next_cursor` без изменений как query-параметр cursor. Значение null завершает обход.
+- Для grade UUID заголовка `Idempotency-Key` совпадает с `attempt_id`. Повтор возвращает 201 с первоначальными полями оценки и **текущей** карточкой. Подмена карты, оценки или ожидаемой версии с тем же ключом возвращает 409 IDEMPOTENCY_CONFLICT. Новый запрос с актуальной версией скрытой карточки возвращает 409 CARD_DISMISSED.
+- `POST /v1/cards/{id}/dismiss` принимает `Idempotency-Key` без тела и возвращает 200 с Card в состоянии dismissed. Версия меняется только при первом скрытии. История исправлений доступна владельцу через исходную реплику.
+- Начальная политика v1 отсчитывает интервалы от времени приёма сервером в UTC. Again сбрасывает шаг и назначает повтор через 10 минут. Hard оставляет шаг и назначает повтор через 24 часа. Good продвигает на один шаг по ряду 1, 3, 7, 14, 30 суток, easy на два шага. Последний шаг ограничивает интервал 30 сутками. Часовой пояс влияет только на отображение.
+
 ## 6. Progress и entitlement
 
 ```http
@@ -310,7 +322,7 @@ GET /v1/entitlements
 | 401 | AUTH_REQUIRED / TOKEN_EXPIRED | refresh once, потом sign-in |
 | 403 | ENTITLEMENT_REQUIRED / FORBIDDEN / CONSENT_REQUIRED | не retry; предложить доступ или показать условия |
 | 404 | NOT_FOUND | ресурс отсутствует/чужой, не раскрывать ownership |
-| 409 | IDEMPOTENCY_CONFLICT, TURN_IN_PROGRESS, SESSION_ENDED, STALE_CARD_VERSION | сверить state, новый input только осознанно |
+| 409 | IDEMPOTENCY_CONFLICT, TURN_IN_PROGRESS, SESSION_ENDED, STALE_CARD_VERSION, CARD_DISMISSED | сверить state, новый input только осознанно |
 | 410 | UPLOAD_EXPIRED | renewed upload до приёма turn |
 | 413 | AUDIO_TOO_LARGE | сократить запись |
 | 429 | RATE_LIMITED / USAGE_LIMITED | respect Retry-After при transient rate limit; usage limit — сообщение о доступе |

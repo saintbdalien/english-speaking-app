@@ -10,6 +10,7 @@ from psycopg.types.json import Jsonb
 from .config import Settings
 from .database import connect
 from .inference import InferenceError, Pipeline, Reply
+from .reviews import maybe_create_card
 
 
 @dataclass(frozen=True)
@@ -101,11 +102,19 @@ def finish(db, lease, status, *, error=None, result=None):
     )
 
 
-def persisted_result(row, reply):
+def persisted_result(db, owner, row, reply):
     corrections = []
     for item in reply.corrections:
         correction = item.model_dump(exclude={"card_eligible"})
-        corrections.append(dict(**correction, id=str(uuid4()), card_id=None))
+        source = uuid4()
+        card_id = maybe_create_card(db, owner, source, item)
+        corrections.append(
+            {
+                **correction,
+                "id": str(source),
+                "card_id": str(card_id) if card_id else None,
+            }
+        )
     state = (
         "ready"
         if row["has_audio"]
@@ -177,7 +186,12 @@ def checkpoint(
             row.update(phase="commit", has_audio=bool(playback))
         if row["phase"] == "commit":
             parsed = Reply.model_validate_json(json.dumps(row["reply"]))
-            finish(db, lease, "completed", result=persisted_result(row, parsed))
+            finish(
+                db,
+                lease,
+                "completed",
+                result=persisted_result(db, lease.owner, row, parsed),
+            )
             return None
         return row
 
