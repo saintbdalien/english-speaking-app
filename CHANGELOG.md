@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T011: Android/iOS audio adapters с разрешением, отменой, временными WAV и playback; платформенные тесты и CI прошли.
 - T005: карточки из исправлений, дедупликация, due/review/dismiss API и серверное расписание; 57 тестов прошли.
 - T012: общий Compose shell, тема, адаптивные состояния и локализованные строки; Android emulator и iOS simulator smoke прошли.
 - T004: FastAPI разговоры с consent, приватной загрузкой WAV, durable worker, результатом и прогрессом; 40 тестов и локальный реальный голосовой smoke прошли.
