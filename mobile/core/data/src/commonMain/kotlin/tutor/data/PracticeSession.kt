@@ -7,6 +7,7 @@ import io.ktor.http.Url
 import tutor.data.local.PracticeDatabase
 import tutor.domain.ConversationRepository
 import tutor.domain.PracticeProgressRepository
+import tutor.domain.ReviewRepository
 import tutor.platform.LocalAudioStore
 import kotlinx.coroutines.sync.Mutex
 
@@ -24,6 +25,9 @@ class PracticeSession internal constructor(
     val progress: PracticeProgressRepository =
         PracticeRepository(PracticeApi(http, this.origin, accessToken), database, this.account)
 
+    private val reviewStore = CachedReviews(ReviewApi(http, this.origin, accessToken), database, this.account)
+    val reviews: ReviewRepository = reviewStore
+
     private val turnLock = Mutex()
 
     /** Pass a separate HTTPS origin only when storage is explicitly configured on another host. */
@@ -31,13 +35,16 @@ class PracticeSession internal constructor(
         TurnRepository(ConversationApi(http, origin, mediaOrigin, accessToken), database, account, store, turnLock)
 
     fun clearCache() {
+        reviewStore.endSession()
         database.transaction {
             database.practiceQueries.clear(account)
+            database.reviewQueries.purge(account)
             database.conversationQueries.purge(account)
         }
     }
 
     fun close() {
+        reviewStore.endSession()
         http.close()
         driver.close()
     }

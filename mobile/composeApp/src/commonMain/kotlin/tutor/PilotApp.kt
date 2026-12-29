@@ -9,6 +9,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.stringResource
+import tutor.strings.Res
+import tutor.strings.review_title
 import tutor.ui.TutorTheme
 
 /** Internal pilot credentials remain in memory; authentication is delivered in T015. */
@@ -34,6 +37,7 @@ internal fun PilotApp(
                 ConversationStateHolder(active.session.conversation(active.audio.store), active.audio, scope, consentChanged)
             }
             var signingOut by remember(active) { mutableStateOf(false) }
+            var reviewing by remember(active) { mutableStateOf(false) }
             DisposableEffect(holder) {
                 onDispose {
                     holder.close()
@@ -41,30 +45,47 @@ internal fun PilotApp(
                     consentChanged(false)
                 }
             }
-            LaunchedEffect(holder, foreground) {
-                if (foreground) holder.onScreenStarted() else holder.onScreenStopped()
+            LaunchedEffect(holder, foreground, reviewing) {
+                if (foreground && !reviewing) holder.onScreenStarted() else holder.onScreenStopped()
+                if (!foreground) reviewing = false
             }
             val state by holder.state.collectAsState()
-            ConversationScreen(state) { action ->
-                if (signingOut) return@ConversationScreen
-                when (action) {
-                    ConversationAction.Back -> {
-                        signingOut = true
-                        scope.launch {
-                            holder.closeAndJoin()
-                            try {
-                                active.session.clearCache()
-                                account = ""
-                            } catch (_: Exception) {
-                                error = "Local history could not be cleared. Clear app data in settings."
+            if (reviewing && foreground) {
+                ReviewEntry(active.session.reviews) { reviewing = false }
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    val ready = state.stage == ConversationStage.Idle || state.stage == ConversationStage.Completed
+                    if (ready && !state.playing && state.text.isBlank()) {
+                        TextButton(
+                            onClick = { reviewing = true },
+                            enabled = foreground && !signingOut,
+                            modifier = Modifier.statusBarsPadding().padding(horizontal = 24.dp),
+                        ) { Text(stringResource(Res.string.review_title)) }
+                    }
+                    Box(Modifier.weight(1f)) {
+                        ConversationScreen(state) { action ->
+                            if (signingOut) return@ConversationScreen
+                            when (action) {
+                                ConversationAction.Back -> {
+                                    signingOut = true
+                                    scope.launch {
+                                        holder.closeAndJoin()
+                                        try {
+                                            active.session.clearCache()
+                                            account = ""
+                                        } catch (_: Exception) {
+                                            error = "Local history could not be cleared. Clear app data in settings."
+                                        }
+                                        token = ""
+                                        graph = null
+                                        disconnect()
+                                    }
+                                }
+                                ConversationAction.OpenSettings -> openSettings()
+                                else -> holder.dispatch(action)
                             }
-                            token = ""
-                            graph = null
-                            disconnect()
                         }
                     }
-                    ConversationAction.OpenSettings -> openSettings()
-                    else -> holder.dispatch(action)
                 }
             }
         } else if (guest) {

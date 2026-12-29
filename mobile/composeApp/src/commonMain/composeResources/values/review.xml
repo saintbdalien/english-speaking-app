@@ -1,0 +1,29 @@
+<resources>
+    <string name="review_title">Review cards</string>
+    <string name="review_due">Due for review: %1$d</string>
+    <string name="review_empty">You’re all caught up</string>
+    <string name="review_no_cache">No saved cards are available. Connect to load your due cards.</string>
+    <string name="review_prompt">How would you correct this?</string>
+    <string name="review_answer">Suggested correction</string>
+    <string name="review_explanation">Why this works</string>
+    <string name="review_reveal">Show answer</string>
+    <string name="review_question">How well did you remember it?</string>
+    <string name="review_again">Again</string>
+    <string name="review_hard">Hard</string>
+    <string name="review_good">Good</string>
+    <string name="review_easy">Easy</string>
+    <string name="review_sync">Sync pending grades</string>
+    <string name="review_more">Other due cards</string>
+    <string name="review_hide">Hide other cards</string>
+    <string name="review_loading">Loading your cards…</string>
+    <string name="review_refresh">Refresh cards</string>
+    <string name="review_pending">Grades awaiting confirmation: %1$d. Review dates will update after sync.</string>
+    <string name="review_changed">A card changed on another device. We discarded the outdated grade and refreshed the deck. Check the answer before grading again.</string>
+    <string name="review_offline">You’re offline. You can review saved cards and sync your grades later.</string>
+    <string name="review_denied">Your session or consent has expired. Return to the conversation and reconnect.</string>
+    <string name="review_storage">We couldn’t read or save your progress on this device.</string>
+    <string name="review_error">We couldn’t verify the latest review. Check your connection and try again.</string>
+    <string name="review_limit">Please wait a moment before trying again.</string>
+    <string name="review_confirmed">Last graded card · Next review: %1$s.</string>
+    <string name="review_back">Back to conversation</string>
+</resources>
