@@ -213,7 +213,7 @@ class TurnRepositoryTest {
     fun accountAndOriginScopesSurviveV1MigrationAndLogout() = runTest {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         driver.execute(null, "CREATE TABLE practice (account TEXT PRIMARY KEY NOT NULL)", 0)
-        PracticeDatabase.Schema.migrate(driver, 1, 2)
+        PracticeDatabase.Schema.migrate(driver, 1, PracticeDatabase.Schema.version)
         val db = PracticeDatabase(driver)
         val engine = MockEngine { fail("No HTTP for offline enqueue or cancel") }
         val store = DraftStore()

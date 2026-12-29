@@ -1,0 +1,13 @@
+CREATE TABLE review_cache (
+    account TEXT PRIMARY KEY NOT NULL,
+    snapshot TEXT NOT NULL
+);
+
+snapshot:
+SELECT snapshot FROM review_cache WHERE account = ?;
+
+save:
+INSERT OR REPLACE INTO review_cache VALUES (?, ?);
+
+purge:
+DELETE FROM review_cache WHERE account = ?;

@@ -1,0 +1,4 @@
+CREATE TABLE review_cache (
+    account TEXT PRIMARY KEY NOT NULL,
+    snapshot TEXT NOT NULL
+);
