@@ -254,9 +254,12 @@ internal class ConversationStateHolder(
             TurnStatus.QUEUED, TurnStatus.PROCESSING -> view.copy(stage = ConversationStage.Processing)
             TurnStatus.FAILED -> view.copy(
                 stage = ConversationStage.Error,
-                error = if (item.input is TurnInput.Voice && !item.retryable) {
-                    "Record a new message or type your reply."
-                } else "This message could not be processed.",
+                error = when {
+                    item.failureCode == "NO_SPEECH" -> "We could not hear any speech. Record again or type your reply."
+                    item.input is TurnInput.Voice && !item.retryable ->
+                        "Record a new message or type your reply."
+                    else -> "This message could not be processed."
+                },
                 canRetry = item.retryable,
             )
             TurnStatus.COMPLETED -> if (reply == null) {
