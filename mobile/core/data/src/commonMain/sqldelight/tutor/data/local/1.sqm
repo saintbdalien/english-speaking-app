@@ -1,0 +1,4 @@
+CREATE TABLE conversation (
+    account TEXT PRIMARY KEY NOT NULL,
+    journal TEXT NOT NULL
+);

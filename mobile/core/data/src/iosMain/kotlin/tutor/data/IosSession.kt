@@ -9,8 +9,8 @@ fun iosSession(
     origin: String,
     account: String,
     accessToken: suspend () -> String?,
-): PracticeSession {
-    require(account.isNotBlank())
-    val driver = NativeSqliteDriver(PracticeDatabase.Schema, "practice.db")
-    return PracticeSession(driver, HttpClient(Darwin) { configureClient(this) }, account, origin, accessToken)
-}
+): PracticeSession = openPracticeSession(
+    origin, account, accessToken,
+    driverFactory = { NativeSqliteDriver(PracticeDatabase.Schema, "practice.db") },
+    clientFactory = { HttpClient(Darwin) { configureClient(this) } },
+)
