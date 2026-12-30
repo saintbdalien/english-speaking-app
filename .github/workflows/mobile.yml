@@ -37,6 +37,8 @@ jobs:
           if-no-files-found: error
 
   ios:
+    # Android-only RuStore release. Keep this job dormant until iOS work resumes.
+    if: ${{ false }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
