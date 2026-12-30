@@ -11,8 +11,8 @@ fun androidSession(
     origin: String,
     account: String,
     accessToken: suspend () -> String?,
-): PracticeSession {
-    require(account.isNotBlank())
-    val driver = AndroidSqliteDriver(PracticeDatabase.Schema, context.applicationContext, "practice.db")
-    return PracticeSession(driver, HttpClient(OkHttp) { configureClient(this) }, account, origin, accessToken)
-}
+): PracticeSession = openPracticeSession(
+    origin, account, accessToken,
+    driverFactory = { AndroidSqliteDriver(PracticeDatabase.Schema, context.applicationContext, "practice.db") },
+    clientFactory = { HttpClient(OkHttp) { configureClient(this) } },
+)

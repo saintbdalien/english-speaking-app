@@ -211,4 +211,34 @@ class AudioSessionTest {
         assertIs<AudioOutcome.Err>(session.player.play(media))
         session.close()
     }
+    @Test
+    fun serverReplySupportsNativeRateAndCleansUp() = runTest {
+        val fake = Fixture()
+        val session = AudioSession(fake, fake, fake, { false }, backgroundScope)
+        val bytes = wav(ByteArray(44100) { 1 })
+        fun field(at: Int, value: Int) { repeat(4) { bytes[at + it] = (value ushr (8 * it)).toByte() } }
+        field(24, 22050)
+        field(28, 44100)
+        val ref = assertIs<AudioOutcome.Ok<tutor.model.LocalMediaRef>>(session.importPlaybackWav(bytes)).value
+        assertEquals(1000L, ref.durationMs)
+        assertIs<AudioOutcome.Ok<Unit>>(session.player.play(ref))
+        assertTrue(fake.playing)
+        session.close()
+        assertFalse(fake.playing)
+        assertTrue(fake.files.isEmpty())
+        assertIs<AudioOutcome.Err>(session.importPlaybackWav(bytes))
+    }
+
+    @Test
+    fun malformedReplyNeverCreatesFile() = runTest {
+        val fake = Fixture()
+        val session = AudioSession(fake, fake, fake, { true }, backgroundScope)
+        for (bytes in listOf(ByteArray(10), fake.bytes.copyOf().apply { this[24] = 0 },
+            fake.bytes.copyOf().apply { this[40] = -1; this[43] = 127 })) {
+            assertIs<AudioOutcome.Err>(session.importPlaybackWav(bytes))
+            assertTrue(fake.files.isEmpty())
+        }
+        session.close()
+    }
+
 }

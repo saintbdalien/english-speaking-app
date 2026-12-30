@@ -1,0 +1,13 @@
+CREATE TABLE conversation (
+    account TEXT PRIMARY KEY NOT NULL,
+    journal TEXT NOT NULL
+);
+
+state:
+SELECT journal FROM conversation WHERE account = ?;
+
+persist:
+INSERT OR REPLACE INTO conversation VALUES (?, ?);
+
+purge:
+DELETE FROM conversation WHERE account = ?;

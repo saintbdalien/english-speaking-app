@@ -90,6 +90,26 @@ class AudioSession internal constructor(
     /** Call on confirmed turn acceptance. Keep the same bytes across ambiguous retries. */
     suspend fun uploadAccepted(id: AudioBlobId) = store.remove(id)
 
+    /** Ephemeral server reply; removed with this foreground audio host. */
+    suspend fun importPlaybackWav(bytes: ByteArray): AudioOutcome<LocalMediaRef> {
+        currentCoroutineContext().ensureActive()
+        if (closed || !scope.isActive) return AudioOutcome.Err(AudioFailure.DeviceUnavailable)
+        return try {
+            val durationMs = playbackDurationMs(bytes)
+            val id = AudioBlobId(files.save(bytes))
+            val media = LocalMediaRef(id, MIME, durationMs, bytes.size.toLong())
+            val expiry = scope.launch {
+                delay(RETENTION_MS)
+                store.remove(id)
+            }
+            drafts[id] = Draft(media, expiry, elapsedMs())
+            AudioOutcome.Ok(media)
+        } catch (failure: Exception) {
+            if (failure is CancellationException) throw failure
+            AudioOutcome.Err(AudioFailure.FileUnavailable)
+        }
+    }
+
     val recorder: AudioRecorder = object : AudioRecorder {
         override val state = recorded.asStateFlow()
 

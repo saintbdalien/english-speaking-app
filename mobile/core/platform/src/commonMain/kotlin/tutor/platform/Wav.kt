@@ -30,7 +30,8 @@ internal fun wav(pcm: ByteArray): ByteArray {
 }
 
 // AVAudioRecorder can add padding chunks. Strip them before publishing a draft.
-internal fun pcmFromWav(input: ByteArray): ByteArray {
+internal fun pcmFromWav(input: ByteArray, sampleRate: Int = SAMPLE_RATE): ByteArray {
+    require(sampleRate in 8_000..48_000)
     fun int(at: Int, width: Int = 4): Int {
         var result = 0
         repeat(width) { result = result or ((input[at + it].toInt() and 255) shl (8 * it)) }
@@ -49,16 +50,35 @@ internal fun pcmFromWav(input: ByteArray): ByteArray {
         when (chunk) {
             "fmt " -> {
                 require(count >= 16 && int(index, 2) == 1 && int(index + 2, 2) == 1)
-                require(int(index + 4) == SAMPLE_RATE && int(index + 8) == 2 * SAMPLE_RATE)
+                require(int(index + 4) == sampleRate && int(index + 8) == 2 * sampleRate)
                 require(int(index + 12, 2) == 2 && int(index + 14, 2) == 16)
                 validFormat = true
             }
             "data" -> {
-                require(validFormat && count in BYTES_PER_MS..(MAX_BYTES - HEADER) && count % 2 == 0)
+                require(validFormat && count in (sampleRate * 2 / 1000)..(sampleRate * 2 * 60) && count % 2 == 0)
                 return input.copyOfRange(index, index + count)
             }
         }
         index += count + count % 2
     }
     error("Missing PCM data")
+}
+
+/** Validate bounded server PCM WAV without imposing the microphone sample rate. */
+internal fun playbackDurationMs(bytes: ByteArray): Long {
+    require(bytes.size in HEADER..5_760_512)
+    // Locate fmt through the same bounded chunk layout used by the PCM validator.
+    var at = 12
+    while (at <= bytes.size - 8) {
+        val size = (0..3).fold(0) { n, i -> n or ((bytes[at + 4 + i].toInt() and 255) shl (8 * i)) }
+        require(size in 0..(bytes.size - at - 8))
+        if (bytes.decodeToString(at, at + 4) == "fmt ") {
+            require(size >= 16)
+            val rate = (0..3).fold(0) { n, i -> n or ((bytes[at + 12 + i].toInt() and 255) shl (8 * i)) }
+            val pcm = pcmFromWav(bytes, rate)
+            return pcm.size.toLong() * 1000 / (rate * 2)
+        }
+        at += 8 + size + size % 2
+    }
+    error("Missing WAV format")
 }
