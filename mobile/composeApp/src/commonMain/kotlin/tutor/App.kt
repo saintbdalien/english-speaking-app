@@ -32,7 +32,7 @@ import tutor.ui.TutorTheme
 @Composable
 fun App(personalTutor: PersonalTutor? = null, personalSpeech: PersonalSpeech? = null) {
     if (personalTutor != null && personalSpeech != null) {
-        TutorTheme(darkMode = false) { PersonalPracticeScreen(personalTutor, personalSpeech) }
+        TutorTheme { PersonalPracticeScreen(personalTutor, personalSpeech) }
     } else TutorTheme { PracticeShell() }
 }
 

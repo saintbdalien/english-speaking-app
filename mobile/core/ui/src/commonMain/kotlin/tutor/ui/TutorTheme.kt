@@ -1,6 +1,5 @@
 package tutor.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,18 +36,20 @@ private val light = lightColorScheme(
 )
 
 private val dark = darkColorScheme(
-    background = Color(0xFF171827),
-    onBackground = Color(0xFFFBF9FF),
-    primary = Color(0xFFC6B8FF),
-    onPrimary = Color(0xFF25165C),
-    primaryContainer = Color(0xFF393061),
-    onPrimaryContainer = Color(0xFFEDE7FF),
-    surfaceVariant = Color(0xFF292B3F),
-    onSurfaceVariant = Color(0xFFC5C5D8),
+    background = Color(0xFF050B0E),
+    onBackground = Color(0xFFF4FFF3),
+    primary = Color(0xFFB4FF6A),
+    onPrimary = Color(0xFF102012),
+    primaryContainer = Color(0xFF193329),
+    onPrimaryContainer = Color(0xFFE4FFD0),
+    surface = Color(0xFF101A1D),
+    onSurface = Color(0xFFF4FFF3),
+    surfaceVariant = Color(0xFF17272A),
+    onSurfaceVariant = Color(0xFFA8BDB8),
 )
 
 @Composable
-fun TutorTheme(darkMode: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun TutorTheme(darkMode: Boolean = true, content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (darkMode) dark else light, content = content)
 }
 
