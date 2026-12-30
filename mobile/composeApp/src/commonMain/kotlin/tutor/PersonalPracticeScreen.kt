@@ -3,6 +3,7 @@ package tutor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -15,13 +16,19 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -41,17 +48,19 @@ import tutor.domain.findCorrectionRange
 import tutor.strings.Res
 import tutor.strings.manrope
 import tutor.strings.alien_mascot
+import kotlin.math.hypot
 
-private val ink = Color(0xFFF4FFF3)
-private val muted = Color(0xFFA8BDB8)
-private val canvas = Color(0xFF050B0E)
-private val alienGreen = Color(0xFFB4FF6A)
-private val softGreen = Color(0xFF193329)
-private val panel = Color(0xFF101A1D)
-private val panelRaised = Color(0xFF17272A)
-private val line = Color(0xFF2B4343)
+private val ink = Color(0xFFF5FFF1)
+private val muted = Color(0xFFA1B3A5)
+private val canvas = Color(0xFF010402)
+private val alienGreen = Color(0xFFB9FF4C)
+private val softGreen = Color(0xFF0B1C10)
+private val panel = Color(0xFF080D0A)
+private val panelRaised = Color(0xFF0C160F)
+private val line = Color(0xFF24472A)
 private val mistakeRed = Color(0xFFFF7B88)
 private val correctionGreen = Color(0xFFB8FF86)
+private val LocalGlassLight = compositionLocalOf { Offset.Zero }
 
 private data class Exchange(val user: String, val answer: PersonalAnswer)
 
@@ -105,123 +114,126 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
     }
 
     Surface(Modifier.fillMaxSize(), color = canvas, contentColor = ink) {
-        Column(
-            Modifier.safeDrawingPadding().widthIn(max = 600.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Header(font)
-            if (!ready) {
-                PreparationCard(font, preparing, attempt) { attempt++ }
-            }
-            if (error != null) {
-                Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF3B2028)) {
-                    Text(error.orEmpty(), Modifier.fillMaxWidth().padding(14.dp), fontFamily = font,
-                        color = mistakeRed, style = MaterialTheme.typography.bodyMedium)
+        var viewport by remember { mutableStateOf(IntSize.Zero) }
+        Box(Modifier.fillMaxSize().onSizeChanged { viewport = it }) {
+            AmbientLight(Modifier.fillMaxSize())
+            CompositionLocalProvider(LocalGlassLight provides Offset(viewport.width * 0.07f, viewport.height * 0.42f)) {
+                Column(
+                    Modifier.safeDrawingPadding().widthIn(max = 600.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Header(font)
+                    if (error != null) {
+                        Text(error.orEmpty(), Modifier.fillMaxWidth().padding(horizontal = 10.dp), fontFamily = font,
+                            color = mistakeRed, style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Box(Modifier.weight(1f).fillMaxWidth()) {
+                        if (exchanges.isEmpty()) {
+                            WelcomeScene(font, ready, preparing, attempt, { attempt++ }, Modifier.align(Alignment.Center))
+                        } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                            exchanges.forEach { exchange ->
+                                LearnerCard(exchange, font)
+                                TutorCard(exchange.answer.reply, font)
+                                exchange.answer.correction?.let { correction ->
+                                    CorrectionCard(correction.original, correction.corrected, correction.explanation, font)
+                                }
+                            }
+                        }
+                    }
+                    if (ready) Composer(
+                        font = font,
+                        draft = draft,
+                        onDraft = { draft = it.take(500) },
+                        ready = ready,
+                        busy = busy,
+                        listening = listening,
+                        onSubmit = { submit(draft) },
+                        onSpeak = {
+                            listening = true
+                            error = null
+                            scope.launch {
+                                try { submit(speech.recognizeEnglish()) }
+                                catch (cancelled: CancellationException) { throw cancelled }
+                                catch (_: Exception) { error = "Не удалось распознать речь локально. Можно ввести текст." }
+                                finally { listening = false }
+                            }
+                        },
+                        onNew = {
+                            speech.stop()
+                            exchanges = emptyList()
+                            draft = ""
+                            error = null
+                        },
+                    )
                 }
             }
-            Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                if (exchanges.isEmpty()) WelcomeCard(font, ready)
-                exchanges.forEach { exchange ->
-                    LearnerCard(exchange, font)
-                    TutorCard(exchange.answer.reply, font)
-                    exchange.answer.correction?.let { correction ->
-                        CorrectionCard(correction.original, correction.corrected, correction.explanation, font)
-                    }
-                }
-            }
-            Composer(
-                font = font,
-                draft = draft,
-                onDraft = { draft = it.take(500) },
-                ready = ready,
-                busy = busy,
-                listening = listening,
-                onSubmit = { submit(draft) },
-                onSpeak = {
-                    listening = true
-                    error = null
-                    scope.launch {
-                        try { submit(speech.recognizeEnglish()) }
-                        catch (cancelled: CancellationException) { throw cancelled }
-                        catch (_: Exception) { error = "Не удалось распознать речь локально. Можно ввести текст." }
-                        finally { listening = false }
-                    }
-                },
-                onNew = {
-                    speech.stop()
-                    exchanges = emptyList()
-                    draft = ""
-                    error = null
-                },
-            )
         }
     }
 }
 
 @Composable
 private fun Header(font: FontFamily) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(softGreen)
-            .border(1.dp, alienGreen.copy(alpha = 0.45f), RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
             Image(painterResource(Res.drawable.alien_mascot), contentDescription = "Инопланетный наставник",
-                modifier = Modifier.size(43.dp))
+                modifier = Modifier.size(40.dp))
         }
         Column(Modifier.weight(1f)) {
             Text("English Speaking", color = ink, fontFamily = font, fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            Text("Твоя космическая практика", color = muted, fontFamily = font,
-                style = MaterialTheme.typography.bodySmall)
+            Text("РАЗГОВОР НА ТВОЕЙ ВОЛНЕ", color = alienGreen.copy(alpha = 0.8f), fontFamily = font,
+                fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
-        Surface(color = softGreen, shape = RoundedCornerShape(100.dp)) {
-            Text("● ЛОКАЛЬНО", Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                color = alienGreen, fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 10.sp)
-        }
+        Text("● локально", color = alienGreen, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
     }
 }
 
 @Composable
-private fun PreparationCard(font: FontFamily, preparing: Boolean, attempt: Int, onPrepare: () -> Unit) {
-    Surface(modifier = Modifier.border(1.dp, line, RoundedCornerShape(22.dp)),
-        shape = RoundedCornerShape(22.dp), color = panelRaised) {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Запустить корабль?", color = ink, fontFamily = font, fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleMedium)
-            Text("Один раз загрузим Qwen и Whisper (~1,5 ГБ). После этого разговор работает без сети.",
-                color = muted, fontFamily = font, style = MaterialTheme.typography.bodyMedium)
+private fun WelcomeScene(
+    font: FontFamily,
+    ready: Boolean,
+    preparing: Boolean,
+    attempt: Int,
+    onPrepare: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(214.dp), contentAlignment = Alignment.Center) {
+            SpaceShipBackdrop(Modifier.fillMaxSize())
+            Image(painterResource(Res.drawable.alien_mascot), contentDescription = null,
+                modifier = Modifier.size(166.dp).offset(y = 11.dp))
+        }
+        Text("Говори свободно.", color = ink, fontFamily = font, fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.headlineMedium)
+        Text(if (ready) "Я рядом: поговорим и мягко исправим ошибки."
+            else "Наставник на твоём телефоне. Без аккаунта и сервера.",
+            color = muted, fontFamily = font, style = MaterialTheme.typography.bodyMedium)
+        if (!ready) {
+            Spacer(Modifier.height(8.dp))
             if (preparing) {
-                LinearProgressIndicator(Modifier.fillMaxWidth(), color = alienGreen)
+                LinearProgressIndicator(Modifier.fillMaxWidth(0.72f), color = alienGreen,
+                    trackColor = softGreen)
                 Text("Загружаем модели. Не закрывайте приложение.", color = muted, fontFamily = font,
                     style = MaterialTheme.typography.bodySmall)
             } else {
-                GlassButton(if (attempt == 0) "Скачать модели" else "Попробовать снова",
-                    font, onPrepare, enabled = true, primary = true, modifier = Modifier.fillMaxWidth())
+                GlassButton(if (attempt == 0) "Начать · загрузить модели" else "Попробовать снова",
+                    font, onPrepare, enabled = true, primary = true, modifier = Modifier.fillMaxWidth(0.82f))
+                Text("Qwen + Whisper · ~1,5 ГБ · затем без сети", color = muted.copy(alpha = 0.82f),
+                    fontFamily = font, fontSize = 11.sp)
             }
         }
     }
 }
 
 @Composable
-private fun WelcomeCard(font: FontFamily, ready: Boolean) {
-    Box(
-        Modifier.fillMaxWidth().height(238.dp).clip(RoundedCornerShape(25.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF162B2D), Color(0xFF0B171B))))
-            .border(1.dp, line, RoundedCornerShape(25.dp)),
-    ) {
-        SpaceShipBackdrop(Modifier.fillMaxSize())
-        Column(Modifier.fillMaxWidth(0.69f).align(Alignment.TopStart).padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text(if (ready) "На связи с другой галактикой" else "Готовим связь с галактикой",
-                color = alienGreen, fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            Text("Говори свободно.", color = ink, fontFamily = font, fontWeight = FontWeight.ExtraBold,
-                style = MaterialTheme.typography.headlineSmall)
-            Text("Я подсвечу ошибки и помогу сказать лучше.", color = muted, fontFamily = font,
-                style = MaterialTheme.typography.bodyMedium)
-        }
-        Image(painterResource(Res.drawable.alien_mascot), contentDescription = null,
-            modifier = Modifier.align(Alignment.BottomEnd).size(145.dp).offset(x = 8.dp, y = 8.dp))
+private fun AmbientLight(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        drawRect(Brush.radialGradient(
+            listOf(alienGreen.copy(alpha = 0.115f), Color.Transparent),
+            center = Offset(size.width * 0.07f, size.height * 0.42f), radius = size.width * 1.08f,
+        ))
     }
 }
 
@@ -230,26 +242,26 @@ private fun SpaceShipBackdrop(modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val w = size.width
         val h = size.height
-        listOf(0.12f to 0.74f, 0.29f to 0.84f, 0.44f to 0.28f, 0.55f to 0.14f,
-            0.83f to 0.78f, 0.91f to 0.19f).forEach { (x, y) ->
-            drawCircle(Color.White.copy(alpha = 0.38f), radius = 1.4.dp.toPx(), center = Offset(w * x, h * y))
+        drawCircle(Brush.radialGradient(listOf(alienGreen.copy(alpha = 0.22f), Color.Transparent),
+            center = Offset(w * 0.5f, h * 0.56f), radius = w * 0.50f),
+            radius = w * 0.50f, center = Offset(w * 0.5f, h * 0.56f))
+        drawOval(alienGreen.copy(alpha = 0.19f), Offset(w * 0.07f, h * 0.25f),
+            Size(w * 0.86f, h * 0.61f), style = Stroke(width = 1.dp.toPx()))
+        listOf(0.11f to 0.20f, 0.15f to 0.72f, 0.91f to 0.64f, 0.58f to 0.08f).forEach { (x, y) ->
+            drawCircle(Color.White.copy(alpha = 0.65f), radius = 1.2.dp.toPx(), center = Offset(w * x, h * y))
         }
         val beam = Path().apply {
-            moveTo(w * 0.79f, h * 0.38f)
-            lineTo(w * 0.46f, h * 0.96f)
-            lineTo(w * 0.98f, h * 0.96f)
+            moveTo(w * 0.78f, h * 0.14f)
+            lineTo(w * 0.38f, h * 0.64f)
+            lineTo(w * 0.82f, h * 0.59f)
             close()
         }
-        drawPath(beam, Brush.verticalGradient(listOf(alienGreen.copy(alpha = 0.19f),
-            alienGreen.copy(alpha = 0.015f)), startY = h * 0.38f, endY = h))
-        drawOval(Color(0xFF89C9A6).copy(alpha = 0.32f), Offset(w * 0.70f, h * 0.24f),
-            Size(w * 0.18f, h * 0.15f))
-        drawOval(Color(0xFF263D3E), Offset(w * 0.62f, h * 0.32f), Size(w * 0.34f, h * 0.105f))
-        drawOval(alienGreen.copy(alpha = 0.7f), Offset(w * 0.62f, h * 0.32f),
-            Size(w * 0.34f, h * 0.105f), style = Stroke(width = 1.5.dp.toPx()))
-        listOf(0.69f, 0.79f, 0.89f).forEach { x ->
-            drawCircle(alienGreen, radius = 2.dp.toPx(), center = Offset(w * x, h * 0.39f))
-        }
+        drawPath(beam, Brush.linearGradient(listOf(alienGreen.copy(alpha = 0.19f), Color.Transparent),
+            start = Offset(w * 0.78f, h * 0.14f), end = Offset(w * 0.46f, h * 0.65f)))
+        drawOval(Color(0xFF071C0C), Offset(w * 0.68f, h * 0.12f), Size(w * 0.21f, h * 0.055f))
+        drawOval(alienGreen.copy(alpha = 0.8f), Offset(w * 0.68f, h * 0.12f),
+            Size(w * 0.21f, h * 0.055f), style = Stroke(width = 1.dp.toPx()))
+        drawCircle(alienGreen, radius = 1.6.dp.toPx(), center = Offset(w * 0.785f, h * 0.15f))
     }
 }
 
@@ -333,23 +345,30 @@ private fun Composer(
     onNew: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(
-            value = draft,
-            onValueChange = onDraft,
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Напишите по-английски…", color = muted, fontFamily = font) },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink, fontFamily = font),
-            enabled = ready && !busy && !listening,
-            minLines = 2,
-            maxLines = 4,
-            shape = RoundedCornerShape(18.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = alienGreen, unfocusedBorderColor = line,
-                focusedContainerColor = panel, unfocusedContainerColor = panel,
-                disabledContainerColor = panel, disabledBorderColor = line,
-                cursorColor = alienGreen, focusedTextColor = ink, unfocusedTextColor = ink,
-            ),
-        )
+        val inputShape = RoundedCornerShape(24.dp)
+        Box(Modifier.fillMaxWidth().shadow(16.dp, inputShape,
+            ambientColor = alienGreen.copy(alpha = 0.11f), spotColor = alienGreen.copy(alpha = 0.11f))
+            .clip(inputShape)
+            .background(Brush.verticalGradient(listOf(Color(0xB70A170D), Color(0xA9020704))))
+            .border(1.dp, alienGreen.copy(alpha = 0.20f), inputShape)) {
+            GlassGlint(Modifier.matchParentSize())
+            BasicTextField(
+                value = draft,
+                onValueChange = onDraft,
+                enabled = ready && !busy && !listening,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 70.dp).padding(horizontal = 18.dp, vertical = 17.dp),
+                textStyle = MaterialTheme.typography.bodyLarge.copy(color = ink, fontFamily = font),
+                cursorBrush = SolidColor(alienGreen),
+                maxLines = 4,
+                decorationBox = { inner ->
+                    Box {
+                        if (draft.isEmpty()) Text("Напишите по-английски…", color = muted,
+                            fontFamily = font, style = MaterialTheme.typography.bodyLarge)
+                        inner()
+                    }
+                },
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             GlassButton(if (busy && !listening) "Думаю…" else "Отправить", font, onSubmit,
                 enabled = ready && !busy && !listening && draft.isNotBlank(), primary = true,
@@ -359,7 +378,8 @@ private fun Composer(
                 modifier = Modifier.weight(1f))
         }
         TextButton(onClick = onNew, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Text("Начать новый разговор", color = muted, fontFamily = font, fontWeight = FontWeight.SemiBold)
+            Text("Новый разговор", color = muted, fontFamily = font,
+                fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
         }
     }
 }
@@ -373,17 +393,40 @@ private fun GlassButton(
     primary: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val shape = RoundedCornerShape(16.dp)
-    val fill = if (primary) listOf(alienGreen.copy(alpha = 0.30f), alienGreen.copy(alpha = 0.12f))
-        else listOf(Color.White.copy(alpha = 0.15f), Color.White.copy(alpha = 0.045f))
-    val edge = if (primary) alienGreen.copy(alpha = 0.72f) else Color.White.copy(alpha = 0.30f)
-    Box(modifier.heightIn(min = 52.dp).alpha(if (enabled) 1f else 0.38f)
-        .clip(shape).background(Brush.verticalGradient(fill)).border(1.dp, edge, shape)
+    val shape = RoundedCornerShape(19.dp)
+    val fill = if (primary) listOf(Color(0xD0183C1F), Color(0xB606160B))
+        else listOf(Color(0xA60D2013), Color(0x95030805))
+    val edge = alienGreen.copy(alpha = if (primary) 0.40f else 0.22f)
+    Box(modifier.heightIn(min = 54.dp)
+        .shadow(if (primary) 19.dp else 13.dp, shape,
+            ambientColor = alienGreen.copy(alpha = if (primary) 0.38f else 0.12f),
+            spotColor = alienGreen.copy(alpha = if (primary) 0.32f else 0.10f))
+        .alpha(if (enabled) 1f else 0.54f)
+        .clip(shape).background(Brush.verticalGradient(fill))
+        .border(1.dp, edge, shape)
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center) {
-        Box(Modifier.align(Alignment.TopCenter).fillMaxWidth(0.82f).height(1.dp)
-            .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.55f), Color.Transparent))))
+        GlassGlint(Modifier.matchParentSize())
         Text(label, color = if (primary) alienGreen else ink, fontFamily = font,
             fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+@Composable
+private fun GlassGlint(modifier: Modifier = Modifier) {
+    val source = LocalGlassLight.current
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    Canvas(modifier.onGloballyPositioned { origin = it.positionInRoot() }) {
+        if (source == Offset.Zero || size.width == 0f || size.height == 0f) return@Canvas
+        val local = source - origin
+        val nearest = Offset(local.x.coerceIn(0f, size.width), local.y.coerceIn(0f, size.height))
+        val distance = hypot(local.x - nearest.x, local.y - nearest.y)
+        val strength = 0.17f / (1f + distance / (size.height * 5f))
+        val radius = size.width * 0.055f
+        drawCircle(
+            Brush.radialGradient(listOf(Color.White.copy(alpha = strength), Color.Transparent),
+                center = nearest, radius = radius),
+            radius = radius, center = nearest,
+        )
     }
 }
