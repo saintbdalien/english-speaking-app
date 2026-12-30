@@ -31,7 +31,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -60,7 +59,7 @@ import kotlin.math.hypot
 private val ink = Color(0xFFF5FFF1)
 private val muted = Color(0xFFA1B3A5)
 private val canvas = Color(0xFF010402)
-private val alienGreen = Color(0xFFB9FF4C)
+private val alienGreen = Color(0xFFB5E878)
 private val softGreen = Color(0xFF0B1C10)
 private val panel = Color(0xFF080D0A)
 private val panelRaised = Color(0xFF0C160F)
@@ -270,27 +269,34 @@ private fun Header(font: FontFamily) {
 
 @Composable
 private fun AlienMark(modifier: Modifier = Modifier) {
-    Canvas(modifier.padding(2.dp).shadow(6.dp, RoundedCornerShape(24),
-        ambientColor = alienGreen.copy(alpha = 0.28f), spotColor = alienGreen.copy(alpha = 0.18f))) {
+    Canvas(modifier.shadow(6.dp, RoundedCornerShape(24),
+        ambientColor = Color.Black.copy(alpha = 0.28f))) {
         val w = size.width
         val h = size.height
-        val green = Color(0xFFB9FF4C)
-        val dark = Color(0xFF010602)
-        drawRoundRect(green, topLeft = Offset(w * 0.04f, h * 0.04f),
-            size = Size(w * 0.92f, h * 0.92f), cornerRadius = CornerRadius(w * 0.23f))
-        drawRoundRect(dark, topLeft = Offset(w * 0.10f, h * 0.10f),
-            size = Size(w * 0.80f, h * 0.80f), cornerRadius = CornerRadius(w * 0.19f))
-        val head = Path().apply {
-            moveTo(w * 0.50f, h * 0.24f)
-            cubicTo(w * 0.70f, h * 0.23f, w * 0.79f, h * 0.37f, w * 0.77f, h * 0.53f)
-            cubicTo(w * 0.75f, h * 0.65f, w * 0.63f, h * 0.76f, w * 0.50f, h * 0.76f)
-            cubicTo(w * 0.37f, h * 0.76f, w * 0.25f, h * 0.65f, w * 0.23f, h * 0.53f)
-            cubicTo(w * 0.21f, h * 0.37f, w * 0.30f, h * 0.23f, w * 0.50f, h * 0.24f)
+        val lime = alienGreen
+        val dark = Color(0xFF0B251B)
+        val cream = Color(0xFFF9FFE9)
+        drawRoundRect(lime, cornerRadius = CornerRadius(w * 0.24f))
+        val bubble = Path().apply {
+            moveTo(w * 0.36f, h * 0.24f)
+            cubicTo(w * 0.48f, h * 0.20f, w * 0.69f, h * 0.21f, w * 0.76f, h * 0.27f)
+            cubicTo(w * 0.84f, h * 0.33f, w * 0.85f, h * 0.43f, w * 0.84f, h * 0.54f)
+            cubicTo(w * 0.83f, h * 0.68f, w * 0.74f, h * 0.75f, w * 0.62f, h * 0.76f)
+            lineTo(w * 0.42f, h * 0.76f)
+            cubicTo(w * 0.36f, h * 0.80f, w * 0.30f, h * 0.85f, w * 0.23f, h * 0.86f)
+            cubicTo(w * 0.27f, h * 0.80f, w * 0.28f, h * 0.75f, w * 0.26f, h * 0.69f)
+            cubicTo(w * 0.18f, h * 0.62f, w * 0.16f, h * 0.50f, w * 0.18f, h * 0.39f)
+            cubicTo(w * 0.20f, h * 0.30f, w * 0.27f, h * 0.25f, w * 0.36f, h * 0.24f)
             close()
         }
-        drawPath(head, green)
-        drawOval(dark, topLeft = Offset(w * 0.35f, h * 0.43f), size = Size(w * 0.11f, h * 0.19f))
-        drawOval(dark, topLeft = Offset(w * 0.54f, h * 0.43f), size = Size(w * 0.11f, h * 0.19f))
+        drawPath(bubble, dark)
+        drawOval(cream, topLeft = Offset(w * 0.32f, h * 0.40f), size = Size(w * 0.13f, h * 0.17f))
+        drawOval(cream, topLeft = Offset(w * 0.57f, h * 0.37f), size = Size(w * 0.13f, h * 0.17f))
+        drawOval(dark, topLeft = Offset(w * 0.38f, h * 0.44f), size = Size(w * 0.06f, h * 0.09f))
+        drawOval(dark, topLeft = Offset(w * 0.61f, h * 0.41f), size = Size(w * 0.06f, h * 0.09f))
+        drawOval(cream, topLeft = Offset(w * 0.45f, h * 0.57f), size = Size(w * 0.16f, h * 0.14f))
+        drawOval(dark, topLeft = Offset(w * 0.47f, h * 0.58f), size = Size(w * 0.12f, h * 0.10f))
+        drawOval(lime, topLeft = Offset(w * 0.50f, h * 0.64f), size = Size(w * 0.06f, h * 0.03f))
     }
 }
 
@@ -306,9 +312,8 @@ private fun WelcomeScene(
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(214.dp), contentAlignment = Alignment.Center) {
-            SpaceShipBackdrop(Modifier.fillMaxSize())
             AlienMark(Modifier.size(184.dp).shadow(22.dp, RoundedCornerShape(38.dp),
-                ambientColor = alienGreen.copy(alpha = 0.18f)))
+                ambientColor = Color.Black.copy(alpha = 0.32f)))
         }
         Text("Говори свободно.", color = ink, fontFamily = font, fontWeight = FontWeight.ExtraBold,
             style = MaterialTheme.typography.headlineMedium)
@@ -375,34 +380,6 @@ private fun VoiceAura(phase: VoicePhase, modifier: Modifier = Modifier) {
             center = Offset(size.width * (0.42f + 0.16f * pulse), size.height * 1.02f),
             radius = size.width * (0.82f + 0.08f * pulse),
         )
-    }
-}
-
-@Composable
-private fun SpaceShipBackdrop(modifier: Modifier = Modifier) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        drawCircle(Brush.radialGradient(listOf(alienGreen.copy(alpha = 0.22f), Color.Transparent),
-            center = Offset(w * 0.5f, h * 0.56f), radius = w * 0.50f),
-            radius = w * 0.50f, center = Offset(w * 0.5f, h * 0.56f))
-        drawOval(alienGreen.copy(alpha = 0.19f), Offset(w * 0.07f, h * 0.25f),
-            Size(w * 0.86f, h * 0.61f), style = Stroke(width = 1.dp.toPx()))
-        listOf(0.11f to 0.20f, 0.15f to 0.72f, 0.91f to 0.64f, 0.58f to 0.08f).forEach { (x, y) ->
-            drawCircle(Color.White.copy(alpha = 0.65f), radius = 1.2.dp.toPx(), center = Offset(w * x, h * y))
-        }
-        val beam = Path().apply {
-            moveTo(w * 0.78f, h * 0.14f)
-            lineTo(w * 0.38f, h * 0.64f)
-            lineTo(w * 0.82f, h * 0.59f)
-            close()
-        }
-        drawPath(beam, Brush.linearGradient(listOf(alienGreen.copy(alpha = 0.19f), Color.Transparent),
-            start = Offset(w * 0.78f, h * 0.14f), end = Offset(w * 0.46f, h * 0.65f)))
-        drawOval(Color(0xFF071C0C), Offset(w * 0.68f, h * 0.12f), Size(w * 0.21f, h * 0.055f))
-        drawOval(alienGreen.copy(alpha = 0.8f), Offset(w * 0.68f, h * 0.12f),
-            Size(w * 0.21f, h * 0.055f), style = Stroke(width = 1.dp.toPx()))
-        drawCircle(alienGreen, radius = 1.6.dp.toPx(), center = Offset(w * 0.785f, h * 0.15f))
     }
 }
 
