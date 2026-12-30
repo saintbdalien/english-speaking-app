@@ -40,4 +40,28 @@ class PersonalTutorTest {
         )
         assertNull(answer.correction)
     }
+
+    @Test fun acceptsSeveralGroundedCorrectionsIncludingRussianPhrase() {
+        val answer = parsePersonalAnswer(
+            "Yesterday I go to работа.",
+            """{"reply":"What did you do there?","corrections":[{"original":"I go","corrected":"I went","explanation":"Use the past tense."},{"original":"работа","corrected":"work","explanation":"Say work in English."}]}""",
+        )
+        assertEquals(listOf("I went", "work"), answer.corrections.map { it.corrected })
+    }
+
+    @Test fun ignoresInventedAndOverlappingCorrections() {
+        val answer = parsePersonalAnswer(
+            "I go home.",
+            """{"reply":"Where do you live?","corrections":[{"original":"I go","corrected":"I went","explanation":"Past tense."},{"original":"go","corrected":"went","explanation":"Duplicate."},{"original":"school","corrected":"home","explanation":"Invented."}]}""",
+        )
+        assertEquals(1, answer.corrections.size)
+    }
+
+    @Test fun ignoresNonTextCorrectionFields() {
+        val answer = parsePersonalAnswer(
+            "I go home.",
+            """{"reply":"Where is home?","corrections":[{"original":{"bad":"shape"},"corrected":"went","explanation":"Past tense."}]}""",
+        )
+        assertEquals(0, answer.corrections.size)
+    }
 }

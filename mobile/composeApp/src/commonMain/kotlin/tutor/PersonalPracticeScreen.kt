@@ -9,6 +9,12 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.foundation.Image
@@ -17,12 +23,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -37,6 +45,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.Font
 import org.jetbrains.compose.resources.painterResource
@@ -62,7 +71,8 @@ private val mistakeRed = Color(0xFFFF7B88)
 private val correctionGreen = Color(0xFFB8FF86)
 private val LocalGlassLight = compositionLocalOf { Offset.Zero }
 
-private data class Exchange(val user: String, val answer: PersonalAnswer)
+private data class Exchange(val id: Int, val user: String, val answer: PersonalAnswer? = null)
+private enum class VoicePhase { Idle, Listening, Transcribing, Thinking, Speaking }
 
 @Composable
 internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech) {
@@ -76,6 +86,19 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
     var error by remember { mutableStateOf<String?>(null) }
     var exchanges by remember { mutableStateOf<List<Exchange>>(emptyList()) }
     var attempt by remember { mutableIntStateOf(0) }
+    var phase by remember { mutableStateOf(VoicePhase.Idle) }
+    var conversationVersion by remember { mutableIntStateOf(0) }
+    var nextExchangeId by remember { mutableIntStateOf(0) }
+    var answerJob by remember { mutableStateOf<Job?>(null) }
+    var recordingJob by remember { mutableStateOf<Job?>(null) }
+    val conversationScroll = rememberScrollState()
+
+    LaunchedEffect(exchanges.size, exchanges.lastOrNull()?.answer) {
+        if (exchanges.isNotEmpty()) {
+            withFrameNanos { }
+            conversationScroll.animateScrollTo(conversationScroll.maxValue)
+        }
+    }
 
     LaunchedEffect(tutor, attempt) {
         if (attempt == 0) return@LaunchedEffect
@@ -92,23 +115,35 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
         val text = value.trim()
         if (!ready || busy || text.isEmpty() || text.length > 500) return
         busy = true
+        phase = VoicePhase.Thinking
         error = null
         draft = ""
-        scope.launch {
+        val id = nextExchangeId++
+        val version = conversationVersion
+        val history = exchanges.takeLast(3).mapNotNull { it.answer?.let { answer -> PersonalTurn(it.user, answer.reply) } }
+        exchanges = exchanges + Exchange(id, text)
+        answerJob = scope.launch {
             try {
-                val history = exchanges.takeLast(3).map { PersonalTurn(it.user, it.answer.reply) }
                 val answer = tutor.answer(text, history)
-                exchanges = exchanges + Exchange(text, answer)
-                if (!speech.speakEnglish(answer.reply)) {
+                if (version != conversationVersion) return@launch
+                exchanges = exchanges.map { if (it.id == id) it.copy(answer = answer) else it }
+                phase = VoicePhase.Speaking
+                if (!speech.speakEnglish(answer.reply) && version == conversationVersion) {
                     error = "Ответ готов, но локальный английский голос недоступен."
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                draft = text
-                error = "Не удалось получить ответ от локальной модели. Попробуйте снова."
+                if (version == conversationVersion) {
+                    draft = text
+                    exchanges = exchanges.filterNot { it.id == id }
+                    error = "Не удалось получить ответ от локальной модели. Попробуйте снова."
+                }
             } finally {
-                busy = false
+                if (version == conversationVersion) {
+                    busy = false
+                    phase = VoicePhase.Idle
+                }
             }
         }
     }
@@ -117,6 +152,7 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
         var viewport by remember { mutableStateOf(IntSize.Zero) }
         Box(Modifier.fillMaxSize().onSizeChanged { viewport = it }) {
             AmbientLight(Modifier.fillMaxSize())
+            VoiceAura(phase, Modifier.fillMaxSize())
             CompositionLocalProvider(LocalGlassLight provides Offset(viewport.width * 0.07f, viewport.height * 0.42f)) {
                 Column(
                     Modifier.safeDrawingPadding().widthIn(max = 600.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp),
@@ -130,13 +166,20 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         if (exchanges.isEmpty()) {
                             WelcomeScene(font, ready, preparing, attempt, { attempt++ }, Modifier.align(Alignment.Center))
-                        } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                        } else Column(Modifier.fillMaxSize().verticalScroll(conversationScroll),
                             verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             exchanges.forEach { exchange ->
-                                LearnerCard(exchange, font)
-                                TutorCard(exchange.answer.reply, font)
-                                exchange.answer.correction?.let { correction ->
-                                    CorrectionCard(correction.original, correction.corrected, correction.explanation, font)
+                                key(exchange.id) {
+                                    Reveal { LearnerCard(exchange, font) }
+                                    if (exchange.answer == null) {
+                                        Text("Собеседник думает…", color = muted, fontFamily = font,
+                                            style = MaterialTheme.typography.bodyMedium)
+                                    } else {
+                                        exchange.answer.corrections.forEach { correction ->
+                                            Reveal { CorrectionCard(correction.original, correction.corrected, correction.explanation, font) }
+                                        }
+                                        Reveal { TutorCard(exchange.answer.reply, font) }
+                                    }
                                 }
                             }
                         }
@@ -148,28 +191,65 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
                         ready = ready,
                         busy = busy,
                         listening = listening,
+                        phase = phase,
                         onSubmit = { submit(draft) },
                         onSpeak = {
-                            listening = true
-                            error = null
-                            scope.launch {
-                                try { submit(speech.recognizeEnglish()) }
-                                catch (cancelled: CancellationException) { throw cancelled }
-                                catch (_: Exception) { error = "Не удалось распознать речь локально. Можно ввести текст." }
-                                finally { listening = false }
+                            if (listening) {
+                                listening = false
+                                phase = VoicePhase.Transcribing
+                                speech.stopListening()
+                            } else {
+                                listening = true
+                                phase = VoicePhase.Listening
+                                error = null
+                                val version = conversationVersion
+                                recordingJob = scope.launch {
+                                    try {
+                                        val recognized = speech.recognizeEnglish()
+                                        if (version == conversationVersion) {
+                                            listening = false
+                                            submit(recognized)
+                                        }
+                                    } catch (cancelled: CancellationException) { throw cancelled }
+                                    catch (_: Exception) {
+                                        if (version == conversationVersion) error = "Не удалось распознать речь локально. Можно ввести текст."
+                                    } finally {
+                                        if (version == conversationVersion && !busy) {
+                                            listening = false
+                                            phase = VoicePhase.Idle
+                                        }
+                                    }
+                                }
                             }
                         },
                         onNew = {
+                            conversationVersion++
+                            answerJob?.cancel()
+                            recordingJob?.cancel()
                             speech.stop()
                             exchanges = emptyList()
                             draft = ""
                             error = null
+                            busy = false
+                            listening = false
+                            phase = VoicePhase.Idle
                         },
                     )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun Reveal(content: @Composable () -> Unit) {
+    var visible by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { visible = true }
+    val progress by animateFloatAsState(if (visible) 1f else 0f, animationSpec = tween(280), label = "chat arrival")
+    Box(Modifier.fillMaxWidth().graphicsLayer {
+        alpha = progress
+        translationY = (1f - progress) * 16.dp.toPx()
+    }) { content() }
 }
 
 @Composable
@@ -207,20 +287,20 @@ private fun WelcomeScene(
         }
         Text("Говори свободно.", color = ink, fontFamily = font, fontWeight = FontWeight.ExtraBold,
             style = MaterialTheme.typography.headlineMedium)
-        Text(if (ready) "Я рядом: поговорим и мягко исправим ошибки."
-            else "Наставник на твоём телефоне. Без аккаунта и сервера.",
+        Text(if (ready) "Нажми «Говорить» или напиши сообщение. Забыл английское слово? Скажи его по-русски."
+            else "Один раз скачаем модели. Потом сможем общаться прямо на телефоне — без интернета, аккаунта и сервера.",
             color = muted, fontFamily = font, style = MaterialTheme.typography.bodyMedium)
         if (!ready) {
             Spacer(Modifier.height(8.dp))
             if (preparing) {
                 LinearProgressIndicator(Modifier.fillMaxWidth(0.72f), color = alienGreen,
                     trackColor = softGreen)
-                Text("Загружаем модели. Не закрывайте приложение.", color = muted, fontFamily = font,
+                Text("Загружаем модели для разговора без интернета. Не закрывайте приложение.", color = muted, fontFamily = font,
                     style = MaterialTheme.typography.bodySmall)
             } else {
                 GlassButton(if (attempt == 0) "Начать · загрузить модели" else "Попробовать снова",
                     font, onPrepare, enabled = true, primary = true, modifier = Modifier.fillMaxWidth(0.82f))
-                Text("Qwen + Whisper · ~1,5 ГБ · затем без сети", color = muted.copy(alpha = 0.82f),
+                Text("Qwen + Whisper · ~1,5 ГБ · затем работает без сети", color = muted.copy(alpha = 0.82f),
                     fontFamily = font, fontSize = 11.sp)
             }
         }
@@ -231,9 +311,45 @@ private fun WelcomeScene(
 private fun AmbientLight(modifier: Modifier = Modifier) {
     Canvas(modifier) {
         drawRect(Brush.radialGradient(
-            listOf(alienGreen.copy(alpha = 0.115f), Color.Transparent),
-            center = Offset(size.width * 0.07f, size.height * 0.42f), radius = size.width * 1.08f,
+            listOf(alienGreen.copy(alpha = 0.085f), Color.Transparent),
+            center = Offset(size.width * 0.07f, size.height * 0.42f), radius = size.width * 0.62f,
         ))
+    }
+}
+
+@Composable
+private fun VoiceAura(phase: VoicePhase, modifier: Modifier = Modifier) {
+    val target = when (phase) {
+        VoicePhase.Speaking -> 1f
+        VoicePhase.Thinking, VoicePhase.Transcribing -> 0.38f
+        VoicePhase.Listening -> 0.16f
+        VoicePhase.Idle -> 0f
+    }
+    val presence by animateFloatAsState(target, animationSpec = tween(650), label = "voice aura")
+    val pulse = if (phase == VoicePhase.Speaking) {
+        val animated by rememberInfiniteTransition(label = "voice pulse").animateFloat(
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1900), RepeatMode.Reverse), label = "voice wave",
+        )
+        animated
+    } else 0f
+    Canvas(modifier) {
+        if (presence <= 0.001f) return@Canvas
+        val height = size.height * (0.18f + 0.26f * presence + 0.035f * pulse * presence)
+        drawRect(
+            Brush.verticalGradient(
+                listOf(Color.Transparent, Color(0xFF075C2C).copy(alpha = 0.15f * presence),
+                    alienGreen.copy(alpha = (0.22f + 0.11f * pulse) * presence)),
+                startY = size.height - height, endY = size.height,
+            ),
+        )
+        drawCircle(
+            Brush.radialGradient(listOf(Color(0xFF52FFB2).copy(alpha = 0.12f * presence), Color.Transparent),
+                center = Offset(size.width * (0.42f + 0.16f * pulse), size.height * 1.02f),
+                radius = size.width * (0.82f + 0.08f * pulse)),
+            center = Offset(size.width * (0.42f + 0.16f * pulse), size.height * 1.02f),
+            radius = size.width * (0.82f + 0.08f * pulse),
+        )
     }
 }
 
@@ -269,22 +385,18 @@ private fun SpaceShipBackdrop(modifier: Modifier = Modifier) {
 private fun LearnerCard(exchange: Exchange, font: FontFamily) {
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text("ВЫ", color = muted, fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-        val range = exchange.answer.correction?.let { findCorrectionRange(exchange.user, it.original) }
-        Surface(shape = RoundedCornerShape(20.dp), color = panelRaised,
-            border = if (range == null) null else androidx.compose.foundation.BorderStroke(1.dp, alienGreen.copy(alpha = 0.45f))) {
+        val ranges = exchange.answer?.corrections?.mapNotNull { findCorrectionRange(exchange.user, it.original) }.orEmpty()
+        Surface(modifier = Modifier.fillMaxWidth(0.86f), shape = RoundedCornerShape(21.dp, 21.dp, 6.dp, 21.dp),
+            color = panelRaised, border = androidx.compose.foundation.BorderStroke(1.dp, line.copy(alpha = 0.6f))) {
             val styled = buildAnnotatedString {
                 append(exchange.user)
-                if (range != null) addStyle(
-                    SpanStyle(color = mistakeRed, textDecoration = TextDecoration.Underline,
-                        fontWeight = FontWeight.Bold), range.first, range.last + 1,
-                )
+                ranges.forEach { range ->
+                    addStyle(SpanStyle(color = mistakeRed, textDecoration = TextDecoration.LineThrough,
+                        fontWeight = FontWeight.Bold), range.first, range.last + 1)
+                }
             }
-            Column {
-                Text(styled, Modifier.padding(16.dp), color = ink, fontFamily = font,
-                    style = MaterialTheme.typography.bodyLarge)
-                if (range != null) Box(Modifier.fillMaxWidth().height(3.dp)
-                    .background(Brush.horizontalGradient(listOf(Color.Transparent, alienGreen, Color.Transparent))))
-            }
+            Text(styled, Modifier.padding(16.dp), color = ink, fontFamily = font,
+                style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
@@ -293,8 +405,9 @@ private fun LearnerCard(exchange: Exchange, font: FontFamily) {
 private fun TutorCard(reply: String, font: FontFamily) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text("СОБЕСЕДНИК", color = muted, fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 11.sp)
-        Surface(shape = RoundedCornerShape(20.dp), color = panel) {
-            Text(reply, Modifier.fillMaxWidth().padding(16.dp), color = ink, fontFamily = font,
+        Surface(modifier = Modifier.fillMaxWidth(0.90f), shape = RoundedCornerShape(21.dp, 21.dp, 21.dp, 6.dp),
+            color = panel, border = androidx.compose.foundation.BorderStroke(1.dp, line.copy(alpha = 0.35f))) {
+            Text(reply, Modifier.padding(16.dp), color = ink, fontFamily = font,
                 style = MaterialTheme.typography.bodyLarge)
         }
     }
@@ -319,7 +432,7 @@ private fun CorrectionCard(original: String, corrected: String, explanation: Str
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("БЫЛО", color = muted, fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 10.sp)
                 Text(original, color = mistakeRed, fontFamily = font, fontWeight = FontWeight.SemiBold,
-                    textDecoration = TextDecoration.Underline, style = MaterialTheme.typography.bodyLarge)
+                    textDecoration = TextDecoration.LineThrough, style = MaterialTheme.typography.bodyLarge)
             }
             Text("→", color = muted, fontFamily = font)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -340,6 +453,7 @@ private fun Composer(
     ready: Boolean,
     busy: Boolean,
     listening: Boolean,
+    phase: VoicePhase,
     onSubmit: () -> Unit,
     onSpeak: () -> Unit,
     onNew: () -> Unit,
@@ -350,7 +464,7 @@ private fun Composer(
             ambientColor = alienGreen.copy(alpha = 0.11f), spotColor = alienGreen.copy(alpha = 0.11f))
             .clip(inputShape)
             .background(Brush.verticalGradient(listOf(Color(0xB70A170D), Color(0xA9020704))))
-            .border(1.dp, alienGreen.copy(alpha = 0.20f), inputShape)) {
+            .border(1.dp, alienGreen.copy(alpha = 0.12f), inputShape)) {
             GlassGlint(Modifier.matchParentSize())
             BasicTextField(
                 value = draft,
@@ -370,13 +484,22 @@ private fun Composer(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            GlassButton(if (busy && !listening) "Думаю…" else "Отправить", font, onSubmit,
+            GlassButton(if (phase == VoicePhase.Thinking) "Думаю…" else "Отправить", font, onSubmit,
                 enabled = ready && !busy && !listening && draft.isNotBlank(), primary = true,
                 modifier = Modifier.weight(1f))
-            GlassButton(if (listening) "Слушаю…" else "Говорить", font, onSpeak,
-                enabled = ready && !busy && !listening, primary = false,
+            GlassButton(if (listening) "Готово" else "Говорить", font, onSpeak,
+                enabled = listening || (ready && !busy && phase == VoicePhase.Idle), primary = false,
                 modifier = Modifier.weight(1f))
         }
+        val hint = when (phase) {
+            VoicePhase.Listening -> "Слушаю тебя. Нажми «Готово», когда закончишь."
+            VoicePhase.Transcribing -> "Перевожу речь в текст прямо на телефоне…"
+            VoicePhase.Thinking -> "Проверяю фразу и подбираю ответ…"
+            VoicePhase.Speaking -> "Собеседник отвечает вслух…"
+            VoicePhase.Idle -> "После ответа покажу ошибки и продолжу разговор."
+        }
+        Text(hint, color = muted, fontFamily = font, fontSize = 11.sp,
+            modifier = Modifier.align(Alignment.CenterHorizontally))
         TextButton(onClick = onNew, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Text("Новый разговор", color = muted, fontFamily = font,
                 fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodySmall)
@@ -394,15 +517,32 @@ private fun GlassButton(
     modifier: Modifier = Modifier,
 ) {
     val shape = RoundedCornerShape(19.dp)
-    val fill = if (primary) listOf(Color(0xD0183C1F), Color(0xB606160B))
-        else listOf(Color(0xA60D2013), Color(0x95030805))
-    val edge = alienGreen.copy(alpha = if (primary) 0.40f else 0.22f)
+    val source = LocalGlassLight.current
+    var exposure by remember { mutableFloatStateOf(0f) }
+    val far = if (primary) Color(0xFF07170B) else Color(0xFF050F08)
+    val near = if (primary) Color(0xFF1B3B20) else Color(0xFF102514)
+    val fill = Brush.horizontalGradient(
+        0f to lerp(far, near, 0.48f + 0.42f * exposure),
+        0.08f to lerp(far, near, 0.30f + 0.28f * exposure),
+        0.25f to far,
+        1f to far,
+    )
+    val edge = alienGreen.copy(alpha = if (primary) 0.09f + 0.34f * exposure else 0.06f + 0.21f * exposure)
     Box(modifier.heightIn(min = 54.dp)
         .shadow(if (primary) 19.dp else 13.dp, shape,
-            ambientColor = alienGreen.copy(alpha = if (primary) 0.38f else 0.12f),
-            spotColor = alienGreen.copy(alpha = if (primary) 0.32f else 0.10f))
+            ambientColor = alienGreen.copy(alpha = (if (primary) 0.12f else 0.06f) + 0.20f * exposure),
+            spotColor = alienGreen.copy(alpha = (if (primary) 0.10f else 0.04f) + 0.18f * exposure))
         .alpha(if (enabled) 1f else 0.54f)
-        .clip(shape).background(Brush.verticalGradient(fill))
+        .onGloballyPositioned { coordinates ->
+            if (source != Offset.Zero) {
+                val origin = coordinates.positionInRoot()
+                val nearest = Offset(source.x.coerceIn(origin.x, origin.x + coordinates.size.width),
+                    source.y.coerceIn(origin.y, origin.y + coordinates.size.height))
+                val distance = hypot(source.x - nearest.x, source.y - nearest.y)
+                exposure = 1f / (1f + distance / (coordinates.size.height * 2.5f))
+            }
+        }
+        .clip(shape).background(fill)
         .border(1.dp, edge, shape)
         .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center) {
@@ -421,8 +561,8 @@ private fun GlassGlint(modifier: Modifier = Modifier) {
         val local = source - origin
         val nearest = Offset(local.x.coerceIn(0f, size.width), local.y.coerceIn(0f, size.height))
         val distance = hypot(local.x - nearest.x, local.y - nearest.y)
-        val strength = 0.17f / (1f + distance / (size.height * 5f))
-        val radius = size.width * 0.055f
+        val strength = 0.22f / (1f + distance / (size.height * 2.5f))
+        val radius = size.width * 0.05f
         drawCircle(
             Brush.radialGradient(listOf(Color.White.copy(alpha = strength), Color.Transparent),
                 center = nearest, radius = radius),

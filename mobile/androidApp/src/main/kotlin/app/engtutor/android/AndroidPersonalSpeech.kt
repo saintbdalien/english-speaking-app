@@ -6,6 +6,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import dev.ffmpegkit.whisper.Whisper
@@ -19,6 +20,7 @@ import tutor.domain.PersonalSpeech
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.coroutineContext
 import kotlin.coroutines.resume
@@ -36,8 +38,11 @@ internal class AndroidPersonalSpeech(
     private val ttsReady = CompletableDeferred<Boolean>()
     private val tts = TextToSpeech(activity) { ttsReady.complete(it == TextToSpeech.SUCCESS) }
     private var recorder: AudioRecord? = null
+    @Volatile private var recording = false
+    @Volatile private var stopRequested = false
 
     override suspend fun recognizeEnglish(): String {
+        stopRequested = false
         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             val granted = suspendCancellableCoroutine { continuation ->
                 permissionWaiter = continuation
@@ -46,14 +51,18 @@ internal class AndroidPersonalSpeech(
             }
             if (!granted) error("Microphone permission denied")
         }
+        check(!stopRequested) { "Recording stopped" }
         val path = models.ensureWhisper()
+        check(!stopRequested) { "Recording stopped" }
         val wav = withContext(Dispatchers.IO) { recordWav() }
         return try {
-            val loaded = Whisper.loadModel(activity, path.absolutePath)
-            try {
-                Whisper.transcribe(loaded, wav.absolutePath, WhisperConfig(language = "en")).text.trim()
-                    .also { check(it.isNotBlank()) { "No speech recognized" } }
-            } finally { Whisper.releaseModel(loaded) }
+            withContext(Dispatchers.Default) {
+                val loaded = Whisper.loadModel(activity, path.absolutePath)
+                try {
+                    Whisper.transcribe(loaded, wav.absolutePath, WhisperConfig(language = "auto")).text.trim()
+                        .also { check(it.isNotBlank()) { "No speech recognized" } }
+                } finally { Whisper.releaseModel(loaded) }
+            }
         } finally { wav.delete() }
     }
 
@@ -71,18 +80,22 @@ internal class AndroidPersonalSpeech(
         val pcm = ByteArrayOutputStream()
         try {
             audio.startRecording()
-            // A short bounded utterance keeps the first prototype simple and memory use predictable.
-            while (pcm.size() < rate * 2 * 10) {
+            recording = !stopRequested
+            // Tap again to finish; ten seconds is the safety limit for one utterance.
+            while (recording && pcm.size() < rate * 2 * 10) {
                 coroutineContext.ensureActive()
                 val count = audio.read(buffer, 0, buffer.size)
+                if (!recording) break
                 check(count >= 0) { "Microphone read failed ($count)" }
                 pcm.write(buffer, 0, count)
             }
         } finally {
+            recording = false
             if (audio.recordingState == AudioRecord.RECORDSTATE_RECORDING) audio.stop()
             audio.release()
             recorder = null
         }
+        check(pcm.size() > rate * 2 / 4) { "No speech recorded" }
         val output = File.createTempFile("utterance-", ".wav", activity.cacheDir)
         output.outputStream().use { out ->
             val length = pcm.size()
@@ -110,11 +123,34 @@ internal class AndroidPersonalSpeech(
             it.locale.language == Locale.ENGLISH.language && !it.isNetworkConnectionRequired
         } ?: return false
         if (tts.setVoice(voice) != TextToSpeech.SUCCESS) return false
-        return tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "offline-answer") == TextToSpeech.SUCCESS
+        return suspendCancellableCoroutine { continuation ->
+            val finished = AtomicBoolean(false)
+            fun complete(success: Boolean) {
+                if (finished.compareAndSet(false, true) && continuation.isActive) continuation.resume(success)
+            }
+            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(utteranceId: String?) = Unit
+                override fun onDone(utteranceId: String?) = complete(true)
+                @Deprecated("Android callback")
+                override fun onError(utteranceId: String?) = complete(false)
+                override fun onError(utteranceId: String?, errorCode: Int) = complete(false)
+                override fun onStop(utteranceId: String?, interrupted: Boolean) = complete(false)
+            })
+            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "offline-answer") != TextToSpeech.SUCCESS) complete(false)
+            continuation.invokeOnCancellation { tts.stop() }
+        }
+    }
+
+    override fun stopListening() {
+        stopRequested = true
+        recording = false
+        recorder?.let { audio ->
+            runCatching { if (audio.recordingState == AudioRecord.RECORDSTATE_RECORDING) audio.stop() }
+        }
     }
 
     override fun stop() {
-        recorder?.let { if (it.recordingState == AudioRecord.RECORDSTATE_RECORDING) it.stop() }
+        stopListening()
         tts.stop()
     }
 

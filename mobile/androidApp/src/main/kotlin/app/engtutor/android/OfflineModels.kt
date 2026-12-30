@@ -22,13 +22,17 @@ internal class OfflineModels(context: Context) {
         "516a5ce4d26131c7e8278b57fa3ee877ca85c98a8a2bbe8ff0fd52aa8cc4322b",
     )
 
-    suspend fun ensureWhisper(): File = ensure(
-        "ggml-base.en.bin",
-        "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.en.bin",
-        147_964_211L,
-        null,
-        "a03779c86df3323075f5e796cb2ce5029f00ec8869eee3fdfb897afe36c6d002",
-    )
+    suspend fun ensureWhisper(): File {
+        val model = ensure(
+            "ggml-base.bin",
+            "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin",
+            147_951_465L,
+            null,
+            "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
+        )
+        File(directory, "ggml-base.en.bin").delete()
+        return model
+    }
 
     private suspend fun ensure(name: String, source: String, expectedBytes: Long, signature: ByteArray?, sha256: String): File =
         withContext(Dispatchers.IO) {

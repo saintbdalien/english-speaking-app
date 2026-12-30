@@ -1,9 +1,10 @@
 package tutor.domain
 
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 data class PersonalTurn(val user: String, val reply: String)
 
@@ -15,8 +16,10 @@ data class PersonalCorrection(
 
 data class PersonalAnswer(
     val reply: String,
-    val correction: PersonalCorrection?,
-)
+    val corrections: List<PersonalCorrection>,
+) {
+    val correction: PersonalCorrection? get() = corrections.firstOrNull()
+}
 
 interface PersonalTutor {
     /** Downloads the model once if needed, then prepares local inference. */
@@ -26,6 +29,8 @@ interface PersonalTutor {
 
 interface PersonalSpeech {
     suspend fun recognizeEnglish(): String
+    fun stopListening()
+    /** Completes when playback ends, so the UI can follow the spoken response. */
     suspend fun speakEnglish(text: String): Boolean
     fun stop()
 }
@@ -40,21 +45,29 @@ fun parsePersonalAnswer(user: String, output: String): PersonalAnswer {
     if (body == null) {
         val plain = output.trim().take(800)
         require(plain.isNotEmpty())
-        return PersonalAnswer(plain, null)
+        return PersonalAnswer(plain, emptyList())
     }
     val reply = body.string("reply").take(800).trim()
     require(reply.isNotEmpty())
-    val original = body.string("original").trim()
-    val corrected = body.string("corrected").trim()
-    val explanation = body.string("explanation").trim()
-    val correction = if (original.isNotEmpty() && corrected.isNotEmpty() &&
-        !original.equals(corrected, ignoreCase = true) &&
-        findCorrectionRange(user, original) != null && explanation.isNotEmpty()
-    ) PersonalCorrection(original.take(200), corrected.take(200), explanation.take(400)) else null
-    return PersonalAnswer(reply, correction)
+    val candidates = (body["corrections"] as? JsonArray)?.mapNotNull { it as? JsonObject }
+        ?: listOf(body) // Older local models may still return the single-correction shape.
+    val used = mutableListOf<IntRange>()
+    val corrections = candidates.take(5).mapNotNull { candidate ->
+        val original = candidate.string("original").trim()
+        val corrected = candidate.string("corrected").trim()
+        val explanation = candidate.string("explanation").trim()
+        val range = findCorrectionRange(user, original)
+        if (range == null || corrected.isEmpty() || explanation.isEmpty() ||
+            original.equals(corrected, ignoreCase = true) || used.any { range.first <= it.last && it.first <= range.last }
+        ) null else {
+            used += range
+            PersonalCorrection(original.take(200), corrected.take(200), explanation.take(400))
+        }
+    }
+    return PersonalAnswer(reply, corrections)
 }
 
-private fun JsonObject.string(key: String) = this[key]?.jsonPrimitive?.contentOrNull.orEmpty()
+private fun JsonObject.string(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
 
 /** Range of a grounded mistake, inclusive, for displaying the learner's own text. */
 fun findCorrectionRange(text: String, fragment: String): IntRange? {
