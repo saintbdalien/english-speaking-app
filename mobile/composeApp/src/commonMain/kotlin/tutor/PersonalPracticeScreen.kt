@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -269,39 +270,27 @@ private fun Header(font: FontFamily) {
 
 @Composable
 private fun AlienMark(modifier: Modifier = Modifier) {
-    Canvas(modifier.clip(RoundedCornerShape(22.dp))) {
+    Canvas(modifier.padding(2.dp).shadow(6.dp, RoundedCornerShape(24),
+        ambientColor = alienGreen.copy(alpha = 0.28f), spotColor = alienGreen.copy(alpha = 0.18f))) {
         val w = size.width
         val h = size.height
-        drawRect(Color(0xFF0A120D))
         val green = Color(0xFFB9FF4C)
+        val dark = Color(0xFF010602)
+        drawRoundRect(green, topLeft = Offset(w * 0.04f, h * 0.04f),
+            size = Size(w * 0.92f, h * 0.92f), cornerRadius = CornerRadius(w * 0.23f))
+        drawRoundRect(dark, topLeft = Offset(w * 0.10f, h * 0.10f),
+            size = Size(w * 0.80f, h * 0.80f), cornerRadius = CornerRadius(w * 0.19f))
         val head = Path().apply {
-            moveTo(w * 0.50f, h * 0.18f)
-            cubicTo(w * 0.71f, h * 0.17f, w * 0.83f, h * 0.32f, w * 0.81f, h * 0.52f)
-            cubicTo(w * 0.80f, h * 0.69f, w * 0.64f, h * 0.79f, w * 0.50f, h * 0.86f)
-            cubicTo(w * 0.36f, h * 0.79f, w * 0.20f, h * 0.69f, w * 0.19f, h * 0.52f)
-            cubicTo(w * 0.17f, h * 0.32f, w * 0.29f, h * 0.17f, w * 0.50f, h * 0.18f)
+            moveTo(w * 0.50f, h * 0.24f)
+            cubicTo(w * 0.70f, h * 0.23f, w * 0.79f, h * 0.37f, w * 0.77f, h * 0.53f)
+            cubicTo(w * 0.75f, h * 0.65f, w * 0.63f, h * 0.76f, w * 0.50f, h * 0.76f)
+            cubicTo(w * 0.37f, h * 0.76f, w * 0.25f, h * 0.65f, w * 0.23f, h * 0.53f)
+            cubicTo(w * 0.21f, h * 0.37f, w * 0.30f, h * 0.23f, w * 0.50f, h * 0.24f)
             close()
         }
         drawPath(head, green)
-        val eye = Color(0xFF0A120D)
-        val leftEye = Path().apply {
-            moveTo(w * 0.30f, h * 0.41f)
-            cubicTo(w * 0.41f, h * 0.36f, w * 0.47f, h * 0.46f, w * 0.46f, h * 0.56f)
-            cubicTo(w * 0.45f, h * 0.66f, w * 0.37f, h * 0.66f, w * 0.30f, h * 0.59f)
-            cubicTo(w * 0.25f, h * 0.53f, w * 0.26f, h * 0.45f, w * 0.30f, h * 0.41f)
-            close()
-        }
-        val rightEye = Path().apply {
-            moveTo(w * 0.70f, h * 0.41f)
-            cubicTo(w * 0.59f, h * 0.36f, w * 0.53f, h * 0.46f, w * 0.54f, h * 0.56f)
-            cubicTo(w * 0.55f, h * 0.66f, w * 0.63f, h * 0.66f, w * 0.70f, h * 0.59f)
-            cubicTo(w * 0.75f, h * 0.53f, w * 0.74f, h * 0.45f, w * 0.70f, h * 0.41f)
-            close()
-        }
-        drawPath(leftEye, eye)
-        drawPath(rightEye, eye)
-        drawCircle(Color(0xFFE9FFF5), w * 0.018f, Offset(w * 0.34f, h * 0.45f))
-        drawCircle(Color(0xFFE9FFF5), w * 0.018f, Offset(w * 0.66f, h * 0.45f))
+        drawOval(dark, topLeft = Offset(w * 0.35f, h * 0.43f), size = Size(w * 0.11f, h * 0.19f))
+        drawOval(dark, topLeft = Offset(w * 0.54f, h * 0.43f), size = Size(w * 0.11f, h * 0.19f))
     }
 }
 
