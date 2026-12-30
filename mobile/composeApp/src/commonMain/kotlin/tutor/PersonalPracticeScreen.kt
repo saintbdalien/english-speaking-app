@@ -257,7 +257,7 @@ private fun Reveal(content: @Composable () -> Unit) {
 @Composable
 private fun Header(font: FontFamily) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        AlienFlagMark(Modifier.size(40.dp))
+        AlienMark(Modifier.size(40.dp))
         Column(Modifier.weight(1f)) {
             Text("English Speaking", color = ink, fontFamily = font, fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.titleMedium, maxLines = 1)
@@ -269,39 +269,22 @@ private fun Header(font: FontFamily) {
 }
 
 @Composable
-private fun AlienFlagMark(modifier: Modifier = Modifier) {
+private fun AlienMark(modifier: Modifier = Modifier) {
     Canvas(modifier.clip(RoundedCornerShape(22.dp))) {
         val w = size.width
         val h = size.height
-        drawRect(Color(0xFF0A1928))
-        val white = Color(0xFFB8CCD2)
-        val red = Color(0xFFB9535B)
-        drawLine(white.copy(alpha = 0.62f), Offset(0f, 0f), Offset(w, h), w * 0.19f)
-        drawLine(white.copy(alpha = 0.62f), Offset(w, 0f), Offset(0f, h), w * 0.19f)
-        drawLine(red.copy(alpha = 0.80f), Offset(0f, 0f), Offset(w, h), w * 0.075f)
-        drawLine(red.copy(alpha = 0.80f), Offset(w, 0f), Offset(0f, h), w * 0.075f)
-        drawRect(white.copy(alpha = 0.69f), Offset(w * 0.42f, 0f), Size(w * 0.16f, h))
-        drawRect(white.copy(alpha = 0.69f), Offset(0f, h * 0.42f), Size(w, h * 0.16f))
-        drawRect(red.copy(alpha = 0.90f), Offset(w * 0.465f, 0f), Size(w * 0.07f, h))
-        drawRect(red.copy(alpha = 0.90f), Offset(0f, h * 0.465f), Size(w, h * 0.07f))
-
+        drawRect(Color(0xFF0A120D))
         val green = Color(0xFFB9FF4C)
-        drawOval(green, Offset(w * 0.33f, h * 0.72f), Size(w * 0.34f, h * 0.20f))
-        drawLine(green, Offset(w * 0.37f, h * 0.41f), Offset(w * 0.27f, h * 0.19f),
-            w * 0.055f, cap = StrokeCap.Round)
-        drawLine(green, Offset(w * 0.63f, h * 0.41f), Offset(w * 0.73f, h * 0.19f),
-            w * 0.055f, cap = StrokeCap.Round)
-        drawCircle(green, w * 0.055f, Offset(w * 0.26f, h * 0.17f))
-        drawCircle(green, w * 0.055f, Offset(w * 0.74f, h * 0.17f))
-        drawOval(green, Offset(w * 0.20f, h * 0.32f), Size(w * 0.60f, h * 0.50f))
-        val eye = Color(0xFF102E2E)
-        drawOval(eye, Offset(w * 0.32f, h * 0.53f), Size(w * 0.13f, h * 0.14f))
-        drawOval(eye, Offset(w * 0.55f, h * 0.53f), Size(w * 0.13f, h * 0.14f))
-        val smile = Path().apply {
-            moveTo(w * 0.45f, h * 0.72f)
-            quadraticBezierTo(w * 0.50f, h * 0.76f, w * 0.55f, h * 0.72f)
-        }
-        drawPath(smile, eye, style = Stroke(width = w * 0.018f, cap = StrokeCap.Round))
+        drawLine(green, Offset(w * 0.39f, h * 0.42f), Offset(w * 0.30f, h * 0.22f),
+            w * 0.05f, cap = StrokeCap.Round)
+        drawLine(green, Offset(w * 0.61f, h * 0.42f), Offset(w * 0.70f, h * 0.22f),
+            w * 0.05f, cap = StrokeCap.Round)
+        drawCircle(green, w * 0.045f, Offset(w * 0.29f, h * 0.20f))
+        drawCircle(green, w * 0.045f, Offset(w * 0.71f, h * 0.20f))
+        drawOval(green, Offset(w * 0.23f, h * 0.34f), Size(w * 0.54f, h * 0.48f))
+        val eye = Color(0xFF0A120D)
+        drawOval(eye, Offset(w * 0.36f, h * 0.54f), Size(w * 0.10f, h * 0.12f))
+        drawOval(eye, Offset(w * 0.54f, h * 0.54f), Size(w * 0.10f, h * 0.12f))
     }
 }
 
@@ -318,7 +301,7 @@ private fun WelcomeScene(
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(214.dp), contentAlignment = Alignment.Center) {
             SpaceShipBackdrop(Modifier.fillMaxSize())
-            AlienFlagMark(Modifier.size(184.dp).shadow(22.dp, RoundedCornerShape(38.dp),
+            AlienMark(Modifier.size(184.dp).shadow(22.dp, RoundedCornerShape(38.dp),
                 ambientColor = alienGreen.copy(alpha = 0.18f)))
         }
         Text("Говори свободно.", color = ink, fontFamily = font, fontWeight = FontWeight.ExtraBold,
@@ -457,7 +440,7 @@ private fun CorrectionCard(original: String, corrected: String, explanation: Str
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AlienFlagMark(Modifier.size(36.dp))
+            AlienMark(Modifier.size(36.dp))
             Text("ЗЕЛЁНЫЙ ЛУЧ · ПОДСКАЗКА", color = alienGreen, fontFamily = font,
                 fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
         }
