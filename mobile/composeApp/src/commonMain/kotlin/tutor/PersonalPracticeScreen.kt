@@ -17,7 +17,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.foundation.Image
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -32,6 +31,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -48,7 +48,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.Font
-import org.jetbrains.compose.resources.painterResource
 import tutor.domain.PersonalAnswer
 import tutor.domain.PersonalSpeech
 import tutor.domain.PersonalTurn
@@ -56,7 +55,6 @@ import tutor.domain.PersonalTutor
 import tutor.domain.findCorrectionRange
 import tutor.strings.Res
 import tutor.strings.manrope
-import tutor.strings.alien_mascot
 import kotlin.math.hypot
 
 private val ink = Color(0xFFF5FFF1)
@@ -98,6 +96,10 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
             withFrameNanos { }
             conversationScroll.animateScrollTo(conversationScroll.maxValue)
         }
+    }
+
+    LaunchedEffect(tutor) {
+        if (tutor.hasPendingPreparation()) attempt = 1
     }
 
     LaunchedEffect(tutor, attempt) {
@@ -255,10 +257,7 @@ private fun Reveal(content: @Composable () -> Unit) {
 @Composable
 private fun Header(font: FontFamily) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-            Image(painterResource(Res.drawable.alien_mascot), contentDescription = "Инопланетный наставник",
-                modifier = Modifier.size(40.dp))
-        }
+        AlienFlagMark(Modifier.size(40.dp))
         Column(Modifier.weight(1f)) {
             Text("English Speaking", color = ink, fontFamily = font, fontWeight = FontWeight.Bold,
                 style = MaterialTheme.typography.titleMedium, maxLines = 1)
@@ -266,6 +265,43 @@ private fun Header(font: FontFamily) {
                 fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
         Text("● локально", color = alienGreen, fontFamily = font, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun AlienFlagMark(modifier: Modifier = Modifier) {
+    Canvas(modifier.clip(RoundedCornerShape(22.dp))) {
+        val w = size.width
+        val h = size.height
+        drawRect(Color(0xFF0A1928))
+        val white = Color(0xFFB8CCD2)
+        val red = Color(0xFFB9535B)
+        drawLine(white.copy(alpha = 0.62f), Offset(0f, 0f), Offset(w, h), w * 0.19f)
+        drawLine(white.copy(alpha = 0.62f), Offset(w, 0f), Offset(0f, h), w * 0.19f)
+        drawLine(red.copy(alpha = 0.80f), Offset(0f, 0f), Offset(w, h), w * 0.075f)
+        drawLine(red.copy(alpha = 0.80f), Offset(w, 0f), Offset(0f, h), w * 0.075f)
+        drawRect(white.copy(alpha = 0.69f), Offset(w * 0.42f, 0f), Size(w * 0.16f, h))
+        drawRect(white.copy(alpha = 0.69f), Offset(0f, h * 0.42f), Size(w, h * 0.16f))
+        drawRect(red.copy(alpha = 0.90f), Offset(w * 0.465f, 0f), Size(w * 0.07f, h))
+        drawRect(red.copy(alpha = 0.90f), Offset(0f, h * 0.465f), Size(w, h * 0.07f))
+
+        val green = Color(0xFFB9FF4C)
+        drawOval(green, Offset(w * 0.33f, h * 0.72f), Size(w * 0.34f, h * 0.20f))
+        drawLine(green, Offset(w * 0.37f, h * 0.41f), Offset(w * 0.27f, h * 0.19f),
+            w * 0.055f, cap = StrokeCap.Round)
+        drawLine(green, Offset(w * 0.63f, h * 0.41f), Offset(w * 0.73f, h * 0.19f),
+            w * 0.055f, cap = StrokeCap.Round)
+        drawCircle(green, w * 0.055f, Offset(w * 0.26f, h * 0.17f))
+        drawCircle(green, w * 0.055f, Offset(w * 0.74f, h * 0.17f))
+        drawOval(green, Offset(w * 0.20f, h * 0.32f), Size(w * 0.60f, h * 0.50f))
+        val eye = Color(0xFF102E2E)
+        drawOval(eye, Offset(w * 0.32f, h * 0.53f), Size(w * 0.13f, h * 0.14f))
+        drawOval(eye, Offset(w * 0.55f, h * 0.53f), Size(w * 0.13f, h * 0.14f))
+        val smile = Path().apply {
+            moveTo(w * 0.45f, h * 0.72f)
+            quadraticBezierTo(w * 0.50f, h * 0.76f, w * 0.55f, h * 0.72f)
+        }
+        drawPath(smile, eye, style = Stroke(width = w * 0.018f, cap = StrokeCap.Round))
     }
 }
 
@@ -282,8 +318,8 @@ private fun WelcomeScene(
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(214.dp), contentAlignment = Alignment.Center) {
             SpaceShipBackdrop(Modifier.fillMaxSize())
-            Image(painterResource(Res.drawable.alien_mascot), contentDescription = null,
-                modifier = Modifier.size(166.dp).offset(y = 11.dp))
+            AlienFlagMark(Modifier.size(184.dp).shadow(22.dp, RoundedCornerShape(38.dp),
+                ambientColor = alienGreen.copy(alpha = 0.18f)))
         }
         Text("Говори свободно.", color = ink, fontFamily = font, fontWeight = FontWeight.ExtraBold,
             style = MaterialTheme.typography.headlineMedium)
@@ -295,7 +331,7 @@ private fun WelcomeScene(
             if (preparing) {
                 LinearProgressIndicator(Modifier.fillMaxWidth(0.72f), color = alienGreen,
                     trackColor = softGreen)
-                Text("Загружаем модели для разговора без интернета. Не закрывайте приложение.", color = muted, fontFamily = font,
+                Text("Модели скачиваются в фоне. Можно свернуть приложение и вернуться позже.", color = muted, fontFamily = font,
                     style = MaterialTheme.typography.bodySmall)
             } else {
                 GlassButton(if (attempt == 0) "Начать · загрузить модели" else "Попробовать снова",
@@ -421,7 +457,7 @@ private fun CorrectionCard(original: String, corrected: String, explanation: Str
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Image(painterResource(Res.drawable.alien_mascot), contentDescription = null, modifier = Modifier.size(36.dp))
+            AlienFlagMark(Modifier.size(36.dp))
             Text("ЗЕЛЁНЫЙ ЛУЧ · ПОДСКАЗКА", color = alienGreen, fontFamily = font,
                 fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
         }

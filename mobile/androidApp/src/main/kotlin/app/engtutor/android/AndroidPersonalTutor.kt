@@ -14,8 +14,11 @@ import tutor.domain.parsePersonalAnswer
 internal class AndroidPersonalTutor(private val models: OfflineModels) : PersonalTutor {
     private var model: LlamaModel? = null
 
+    override fun hasPendingPreparation(): Boolean = models.hasPendingDownloads()
+
     override suspend fun prepare(): Boolean {
         if (model != null) return true
+        models.beginDownloads()
         val path = models.ensureLlm()
         models.ensureWhisper()
         model = withContext(Dispatchers.Default) {

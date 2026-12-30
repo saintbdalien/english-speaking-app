@@ -24,6 +24,8 @@ data class PersonalAnswer(
 interface PersonalTutor {
     /** Downloads the model once if needed, then prepares local inference. */
     suspend fun prepare(): Boolean
+    /** A user-started transfer may still be running after the activity was recreated. */
+    fun hasPendingPreparation(): Boolean = false
     suspend fun answer(user: String, history: List<PersonalTurn>): PersonalAnswer
 }
 
