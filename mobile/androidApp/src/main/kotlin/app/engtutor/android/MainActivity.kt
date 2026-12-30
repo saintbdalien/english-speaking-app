@@ -6,8 +6,25 @@ import androidx.activity.compose.setContent
 import tutor.App
 
 class MainActivity : ComponentActivity() {
+    private lateinit var speech: AndroidPersonalSpeech
+    private lateinit var tutor: AndroidPersonalTutor
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { App() }
+        val models = OfflineModels(this)
+        speech = AndroidPersonalSpeech(this, models)
+        tutor = AndroidPersonalTutor(models)
+        setContent { App(tutor, speech) }
+    }
+
+    override fun onDestroy() {
+        speech.close()
+        tutor.close()
+        super.onDestroy()
+    }
+
+    override fun onStop() {
+        speech.stop()
+        super.onStop()
     }
 }
