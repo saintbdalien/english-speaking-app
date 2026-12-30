@@ -10,6 +10,7 @@ kotlin {
     sourceSets.commonMain.dependencies {
         api(project(":core:model"))
         api(libs.coroutines.core)
+        implementation(libs.serialization.json)
     }
     sourceSets.commonTest.dependencies {
         implementation(libs.coroutines.test)
