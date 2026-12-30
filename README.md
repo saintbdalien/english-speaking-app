@@ -4,6 +4,8 @@
 
 Текущая версия: **v0.0.1 — architecture baseline**. Baseline v0.0.1 был документационным. Сейчас реализованы FastAPI bootstrap, AI ports и KMP foundation; рабочий мобильный диалог ещё в разработке.
 
+Первый релиз — только **Android через RuStore**. Техническую альфу проверяем внутри команды. Разработка и CI для iOS приостановлены, Google Play и App Store отложены. Общие модули KMP и Compose Multiplatform сохраняем. Для входа используем собственные логин и пароль, для восстановления — резервные коды. Телефон не требуется. См. [план выпуска](docs/releases.md).
+
 ## Как читать проект
 
 1. [Исходный бриф](docs/product/source-brief.md) — сохранён без правок; Flutter в исходнике заменён архитектурным решением [ADR-001](docs/decisions/001-technology.md).
@@ -18,20 +20,20 @@
 
 | Слой | Решение |
 |---|---|
-| Мобильный клиент | Kotlin Multiplatform, Compose Multiplatform (Android/iOS), Ktor Client, coroutines/Flow |
+| Мобильный клиент | Kotlin Multiplatform, Compose Multiplatform (Android), Ktor Client, coroutines/Flow |
 | Локальное хранение | SQLDelight как кандидат; подтвердить на spike |
-| Платформенные функции | Native Android/iOS: запись/воспроизведение, пермишены, secure storage, billing |
+| Платформенные функции | Native Android: запись/воспроизведение, пермишены, secure storage, billing |
 | API | Python/FastAPI, версионированный REST + async turn, опциональный SSE |
 | Состояние | PostgreSQL, хранилище аудио, фоновые worker-процессы |
 | Speech-to-text | faster-whisper на своём GPU как кандидат |
 | Dialogue/corrections | Qwen или DeepSeek через сменный adapter |
 | Text-to-speech | Kokoro или Piper через сменный adapter |
-| Валидация | Первый интерфейс — Android/iOS, закрытый пилот на 10 тестировщиках |
+| Валидация | Закрытый Android-пилот на 10 тестировщиках |
 | Цена | Гипотеза $8/месяц, 3 дня trial; платформенные правила и экономика проверяются до запуска платежей |
 
 ```mermaid
 flowchart LR
-    C["Android & iOS / shared KMP UI"] --> B["FastAPI / conversation service"]
+    C["Android / shared KMP UI"] --> B["FastAPI / conversation service"]
     B --> D["Postgres + audio store"]
     B --> E["Background turn worker"]
     E --> F["STT adapter"]
@@ -40,7 +42,7 @@ flowchart LR
     C --> I["Local cache / pending actions"]
 ```
 
-Домен и UI клиенты используют общие Kotlin-модули; inference и ключи остаются на сервере. Нативные интерфейсы Android/iOS тонкие. Сервер общий для Android и iOS.
+Домен и UI клиенты используют общие Kotlin-модули; inference и ключи остаются на сервере. Платформенные адаптеры Android отделены от общего кода.
 
 ## Приступить к разработке
 
