@@ -31,11 +31,9 @@ import tutor.ui.TutorTheme
 
 @Composable
 fun App(personalTutor: PersonalTutor? = null, personalSpeech: PersonalSpeech? = null) {
-    TutorTheme {
-        if (personalTutor != null && personalSpeech != null) {
-            PersonalPracticeScreen(personalTutor, personalSpeech)
-        } else PracticeShell()
-    }
+    if (personalTutor != null && personalSpeech != null) {
+        TutorTheme(darkMode = false) { PersonalPracticeScreen(personalTutor, personalSpeech) }
+    } else TutorTheme { PracticeShell() }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)

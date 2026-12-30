@@ -49,17 +49,23 @@ fun parsePersonalAnswer(user: String, output: String): PersonalAnswer {
     val explanation = body.string("explanation").trim()
     val correction = if (original.isNotEmpty() && corrected.isNotEmpty() &&
         !original.equals(corrected, ignoreCase = true) &&
-        user.hasWholeFragment(original) && explanation.isNotEmpty()
+        findCorrectionRange(user, original) != null && explanation.isNotEmpty()
     ) PersonalCorrection(original.take(200), corrected.take(200), explanation.take(400)) else null
     return PersonalAnswer(reply, correction)
 }
 
 private fun JsonObject.string(key: String) = this[key]?.jsonPrimitive?.contentOrNull.orEmpty()
 
-private fun String.hasWholeFragment(fragment: String): Boolean {
-    val start = indexOf(fragment, ignoreCase = true)
-    if (start < 0) return false
-    val end = start + fragment.length
-    return (start == 0 || !this[start - 1].isLetterOrDigit()) &&
-        (end == length || !this[end].isLetterOrDigit())
+/** Range of a grounded mistake, inclusive, for displaying the learner's own text. */
+fun findCorrectionRange(text: String, fragment: String): IntRange? {
+    if (fragment.isBlank()) return null
+    var start = text.indexOf(fragment, ignoreCase = true)
+    while (start >= 0) {
+        val end = start + fragment.length
+        if ((start == 0 || !text[start - 1].isLetterOrDigit()) &&
+            (end == text.length || !text[end].isLetterOrDigit())
+        ) return start until end
+        start = text.indexOf(fragment, startIndex = end, ignoreCase = true)
+    }
+    return null
 }

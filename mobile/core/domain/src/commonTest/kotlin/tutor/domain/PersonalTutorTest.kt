@@ -5,6 +5,12 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class PersonalTutorTest {
+    @Test fun locatesWholeMistakeForHighlighting() {
+        assertEquals(10..13, findCorrectionRange("Yesterday I go to work.", "I go"))
+        assertEquals(10..13, findCorrectionRange("I worked, I go home.", "I go"))
+        assertNull(findCorrectionRange("I worked yesterday.", "work"))
+    }
+
     @Test fun acceptsGroundedCorrection() {
         val answer = parsePersonalAnswer(
             "Yesterday I go to work.",
