@@ -12,12 +12,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
 import dev.ffmpegkit.whisper.Whisper
 import dev.ffmpegkit.whisper.WhisperConfig
+import dev.ffmpegkit.whisper.WhisperModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -52,8 +49,20 @@ internal class AndroidPersonalSpeech(
     @Volatile private var stopRequested = false
 
     private val capture = Mutex()
+    private val dictation = DeviceDictation(activity)
+    private var whisper: WhisperModel? = null
+    private var closed = false
 
-    override suspend fun recognizeEnglish(autoFinish: Boolean, onPreview: (String) -> Unit, onTranscribing: () -> Unit): String = capture.withLock {
+    override suspend fun recognizeEnglish(autoFinish: Boolean, mixedLanguage: Boolean, onPreview: (String) -> Unit, onTranscribing: () -> Unit): String = capture.withLock {
+        check(!closed)
+        try {
+            recognize(autoFinish, mixedLanguage, onPreview, onTranscribing)
+        } finally {
+            if (closed) releaseWhisper()
+        }
+    }
+
+    private suspend fun recognize(autoFinish: Boolean, mixedLanguage: Boolean, onPreview: (String) -> Unit, onTranscribing: () -> Unit): String {
         stopRequested = false
         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             val granted = suspendCancellableCoroutine { continuation ->
@@ -65,52 +74,29 @@ internal class AndroidPersonalSpeech(
         }
         check(!stopRequested) { "Recording stopped" }
         check(activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-        val path = models.ensureWhisper()
-        check(!stopRequested) { "Recording stopped" }
-        coroutineScope {
-            val loaded = Whisper.loadModel(activity, path.absolutePath)
+        val native = if (mixedLanguage) null else dictation.listen(onPreview, onTranscribing)
+        coroutineContext.ensureActive()
+        if (native != null) return native.also { check(it.isNotBlank()) { "No speech recognized" } }
+        check(!stopRequested && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        val loaded = whisper ?: Whisper.loadModel(activity, models.ensureWhisper().absolutePath).also { whisper = it }
+        check(!stopRequested && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+        val pcm = withContext(Dispatchers.IO) { recordPcm(autoFinish) }
+        val started = android.os.SystemClock.elapsedRealtime()
+        onTranscribing()
+        return withContext(Dispatchers.Default) {
+            val wav = File.createTempFile("utterance-", ".wav", activity.cacheDir)
             try {
-                check(!stopRequested && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-                suspend fun transcribe(bytes: ByteArray): String = withContext(Dispatchers.Default) {
-                    val wav = File.createTempFile("utterance-", ".wav", activity.cacheDir)
-                    try {
-                        writeWav(wav, bytes)
-                        Whisper.transcribe(loaded, wav.absolutePath, WhisperConfig(language = "auto")).text.trim()
-                    } finally { wav.delete() }
-                }
-
-                // Preview at most one snapshot at a time. Never queue stale work on slower phones.
-                var preview: Job? = null
-                try {
-                    val pcm = withContext(Dispatchers.IO) {
-                        recordPcm(autoFinish) { snapshot ->
-                            if (preview?.isActive != true) {
-                                preview = this@coroutineScope.launch {
-                                    try {
-                                        val text = transcribe(snapshot)
-                                        if (recording && text.isNotBlank()) onPreview(text)
-                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
-                                        throw cancelled
-                                    } catch (_: Exception) {
-                                        // The final recording can still be transcribed.
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    onTranscribing()
-                    preview?.cancelAndJoin()
-                    transcribe(pcm).also { check(it.isNotBlank()) { "No speech recognized" } }
-                } finally {
-                    preview?.cancel()
-                    withContext(kotlinx.coroutines.NonCancellable) { preview?.join() }
-                }
-            } finally { Whisper.releaseModel(loaded) }
+                writeWav(wav, pcm)
+                Whisper.transcribe(loaded, wav.absolutePath, WhisperConfig(language = "auto")).text.trim()
+                    .also { check(it.isNotBlank()) { "No speech recognized" } }
+            } finally {
+                wav.delete()
+                android.util.Log.d("TutorLatency", "whisperMs=${android.os.SystemClock.elapsedRealtime() - started}")
+            }
         }
     }
 
-    private suspend fun recordPcm(autoFinish: Boolean, preview: (ByteArray) -> Unit): ByteArray {
-        var nextPreview = 64_000
+    private suspend fun recordPcm(autoFinish: Boolean): ByteArray {
         val pause = SpeechPause()
         val rate = 16_000
         val minimum = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -139,10 +125,6 @@ internal class AndroidPersonalSpeech(
                         sum += kotlin.math.abs((buffer[i].toInt() and 255) or (buffer[i + 1].toInt() shl 8))
                     }
                     if (pause.update((sum / (count / 2)).toInt(), count * 500 / rate) && autoFinish) break
-                    if (pause.hasSpeech && pcm.size() >= nextPreview) {
-                        preview(pcm.toByteArray())
-                        nextPreview += 64_000
-                    }
                 }
             }
         } finally {
@@ -190,6 +172,7 @@ internal class AndroidPersonalSpeech(
     }
 
     private suspend fun play(text: String): Boolean {
+        val requested = android.os.SystemClock.elapsedRealtime()
         val id = UUID.randomUUID().toString()
         return suspendCancellableCoroutine { continuation ->
             val finished = AtomicBoolean(false)
@@ -198,7 +181,10 @@ internal class AndroidPersonalSpeech(
                 if (finished.compareAndSet(false, true) && continuation.isActive) continuation.resume(success)
             }
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) = Unit
+                override fun onStart(utteranceId: String?) {
+                    if (id == utteranceId) android.util.Log.d("TutorLatency",
+                        "ttsStartMs=${android.os.SystemClock.elapsedRealtime() - requested}")
+                }
                 override fun onDone(utteranceId: String?) = complete(utteranceId, true)
                 @Deprecated("Android callback")
                 override fun onError(utteranceId: String?) = complete(utteranceId, false)
@@ -211,6 +197,11 @@ internal class AndroidPersonalSpeech(
     }
 
     override fun stopListening() {
+        dictation.finish()
+        stopCapture()
+    }
+
+    private fun stopCapture() {
         stopRequested = true
         recording = false
         recorder?.let { audio ->
@@ -219,11 +210,19 @@ internal class AndroidPersonalSpeech(
     }
 
     override fun stop() {
-        stopListening()
+        dictation.cancel()
+        stopCapture()
         tts.stop()
     }
 
+    private fun releaseWhisper() {
+        whisper?.let(Whisper::releaseModel)
+        whisper = null
+    }
+
     fun close() {
+        closed = true
+        if (!capture.isLocked) releaseWhisper()
         stop()
         permission.unregister()
         tts.shutdown()

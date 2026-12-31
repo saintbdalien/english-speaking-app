@@ -35,6 +35,7 @@ internal class Conversation(
     var translated by mutableIntStateOf(-1)
     var call by mutableStateOf(false)
     var mini by mutableStateOf(false)
+    var mixedLanguage by mutableStateOf(false)
     var muted by mutableStateOf(false)
     var speaker by mutableStateOf(true)
     var elapsed by mutableIntStateOf(0)
@@ -176,7 +177,7 @@ internal class Conversation(
         if (!call) startTimer()
         launch(Phase.Listening) {
             val text = try {
-                speech.recognizeEnglish(call, { if (recording) caption = it }) {
+                speech.recognizeEnglish(call, mixedLanguage, { if (recording) caption = it }) {
                     phase = Phase.Transcribing
                     if (!call) timer?.cancel()
                 }

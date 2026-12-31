@@ -248,8 +248,8 @@ private fun WelcomeScene(font: FontFamily, preparing: Boolean, progress: Float, 
                     Box(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(30.dp))
                         .background(raised).progressSemantics(progress), contentAlignment = Alignment.Center) {
                         Box(Modifier.align(Alignment.CenterStart).fillMaxHeight().fillMaxWidth(progress).background(violet))
-                        val tenths = (progress * 15).toInt()
-                        Text(if (progress >= 1f) "Подготовка разговора…" else "${tenths / 10},${tenths % 10} из 1,5 ГБ",
+                        val tenths = (progress * 13).toInt()
+                        Text(if (progress >= 1f) "Подготовка разговора…" else "${tenths / 10},${tenths % 10} из 1,3 ГБ",
                             fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                     }
                 } else {
@@ -262,7 +262,7 @@ private fun WelcomeScene(font: FontFamily, preparing: Boolean, progress: Float, 
                     }
                 }
                 Text(if (ready) "Всё готово" else if (preparing) "Дальше интернет не понадобится"
-                    else "Один раз скачаем 1,5 ГБ · лучше по Wi-Fi",
+                    else "Скачаем до 1,3 ГБ · лучше по Wi-Fi",
                     color = Color(0xFFB3AAE0), fontFamily = font, fontSize = 14.sp,
                     lineHeight = 20.sp, textAlign = TextAlign.Center)
             }
@@ -337,6 +337,13 @@ private fun Chat(c: Conversation) {
                     Text("English Speaking", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text("Работает без интернета", color = alienGreen, fontSize = 13.sp)
                 }
+                Text(if (c.mixedLanguage) "EN + RU" else "EN",
+                    color = alienGreen, fontWeight = FontWeight.Bold, fontSize = 14.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(raised)
+                        .clickable(enabled = c.idle, role = Role.Button,
+                            onClickLabel = if (c.mixedLanguage) "Диктовать на английском" else "Включить русский и английский"
+                        ) { c.mixedLanguage = !c.mixedLanguage }
+                        .padding(horizontal = 12.dp, vertical = 14.dp))
                 Action(Symbol.Edit, "Новый разговор", click = c::reset)
             }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {

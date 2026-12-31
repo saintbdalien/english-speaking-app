@@ -33,14 +33,14 @@ interface PersonalTutor {
 }
 
 interface PersonalSpeech {
-    suspend fun recognizeEnglish(autoFinish: Boolean, onPreview: (String) -> Unit, onTranscribing: () -> Unit): String
+    suspend fun recognizeEnglish(autoFinish: Boolean, mixedLanguage: Boolean, onPreview: (String) -> Unit, onTranscribing: () -> Unit): String
     fun stopListening()
     /** Completes when playback ends, so the UI can follow the spoken response. */
     suspend fun speakEnglish(text: String): Boolean
     fun stop()
 }
 
-/** End a voice turn after 1.2 s of quiet, ignoring short clicks before speech. */
+/** End a voice turn after 0.8 s of quiet, ignoring short clicks before speech. */
 class SpeechPause {
     private var spoken = 0
     private var quiet = 0
@@ -52,7 +52,7 @@ class SpeechPause {
             spoken += milliseconds
             quiet = 0
         } else quiet += milliseconds
-        return hasSpeech && quiet >= 1200
+        return hasSpeech && quiet >= 800
     }
 }
 
@@ -63,8 +63,10 @@ fun parsePersonalAnswer(user: String, output: String, allowPlain: Boolean = true
     val closing = output.lastIndexOf("</think>", ignoreCase = true)
     val final = (if (closing < 0) output else output.substring(closing + 8)).trim()
     require(final.isNotEmpty() && !reasoning.containsMatchIn(final))
-    val start = final.indexOf('{')
-    val end = final.lastIndexOf('}')
+    // Small models can continue the example dialogue beyond the requested turn.
+    val turn = final.substringBefore("\nLearner:")
+    val start = turn.indexOf('{')
+    val end = turn.lastIndexOf('}')
     val body = if (start >= 0 && end > start) {
         runCatching { Json.parseToJsonElement(final.substring(start, end + 1)) as? JsonObject }.getOrNull()
     } else null

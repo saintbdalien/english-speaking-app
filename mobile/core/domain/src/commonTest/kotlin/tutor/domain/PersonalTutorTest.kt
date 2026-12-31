@@ -10,9 +10,9 @@ class PersonalTutorTest {
         val pause = SpeechPause()
         repeat(30) { assertEquals(false, pause.update(0, 100)) }
         repeat(5) { assertEquals(false, pause.update(1800, 100)) }
-        repeat(8) { assertEquals(false, pause.update(30, 100)) }
+        repeat(6) { assertEquals(false, pause.update(30, 100)) }
         assertEquals(false, pause.update(1800, 100))
-        repeat(11) { assertEquals(false, pause.update(30, 100)) }
+        repeat(7) { assertEquals(false, pause.update(30, 100)) }
         assertEquals(true, pause.update(30, 100))
     }
 
@@ -20,6 +20,13 @@ class PersonalTutorTest {
         val answer = parsePersonalAnswer("Hi", """<think>{"reply":"draft"}</think>
             {"reply":"Hi! How are you?"}""")
         assertEquals("Hi! How are you?", answer.reply)
+    }
+
+    @Test fun ignoresGeneratedExtraTurnsAfterFinalAnswer() {
+        val answer = parsePersonalAnswer("Hi", """{"reply":"How are you?","corrections":[]}
+Learner: Great.
+JSON: {"reply":"Good!"}""", allowPlain = false)
+        assertEquals("How are you?", answer.reply)
     }
 
     @Test fun neverReturnsAnUnfinishedDraftForPlayback() {

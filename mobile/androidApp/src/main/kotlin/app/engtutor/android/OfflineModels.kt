@@ -29,10 +29,10 @@ internal class OfflineModels(context: Context) {
     )
 
     private val llm = Model(
-        "Qwen3.5-2B_Q4_k_m.gguf",
-        "https://huggingface.co/SandLogicTechnologies/Qwen3.5-2B-GGUF/resolve/1ec6fa077665fd6b86584c81fa05cd4f1b3f2b17/Qwen3.5-2B_Q4_k_m.gguf",
-        1_270_808_448L,
-        "516a5ce4d26131c7e8278b57fa3ee877ca85c98a8a2bbe8ff0fd52aa8cc4322b",
+        "qwen2.5-1.5b-instruct-q4_k_m.gguf",
+        "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/91cad51170dc346986eccefdc2dd33a9da36ead9/qwen2.5-1.5b-instruct-q4_k_m.gguf",
+        1_117_320_736L,
+        "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
         byteArrayOf('G'.code.toByte(), 'G'.code.toByte(), 'U'.code.toByte(), 'F'.code.toByte()),
     )
     private val whisper = Model(
@@ -42,7 +42,7 @@ internal class OfflineModels(context: Context) {
         "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
     )
 
-    fun hasPendingDownloads(): Boolean = ids.all.keys.any { it.startsWith("model:") }
+    fun hasPendingDownloads(): Boolean = listOf(llm, whisper).any { ids.contains("model:${it.name}") }
 
     suspend fun progress(): Float = withContext(Dispatchers.IO) {
         val bytes = listOf(llm, whisper).sumOf { model ->
@@ -67,6 +67,17 @@ internal class OfflineModels(context: Context) {
     }
 
     suspend fun ensureLlm(): File = ensure(llm)
+
+    suspend fun removePreviousLlm() = withContext(Dispatchers.IO) {
+        val old = "Qwen3.5-2B_Q4_k_m.gguf"
+        val id = ids.getLong("model:$old", -1L)
+        if (id >= 0L) {
+            downloads.remove(id)
+            ids.edit().remove("model:$old").apply()
+        }
+        File(directory, old).delete()
+        File(directory, "$old.install").delete()
+    }
 
     suspend fun ensureWhisper(): File {
         val model = ensure(whisper)

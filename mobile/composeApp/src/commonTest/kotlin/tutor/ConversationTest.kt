@@ -9,6 +9,7 @@ import tutor.domain.*
 class ConversationTest {
     private class Device : PersonalSpeech, PersonalTutor {
         var requests = 0
+        var mixed = false
         var translations = 0
         var speaks = 0
         var recording = CompletableDeferred<String>()
@@ -23,8 +24,9 @@ class ConversationTest {
             requests++
             return PersonalAnswer("Which movie?", emptyList())
         }
-        override suspend fun recognizeEnglish(autoFinish: Boolean, onPreview: (String) -> Unit,
+        override suspend fun recognizeEnglish(autoFinish: Boolean, mixedLanguage: Boolean, onPreview: (String) -> Unit,
             onTranscribing: () -> Unit): String {
+            mixed = mixedLanguage
             onPreview("I saw")
             val text = recording.await()
             onTranscribing()
@@ -37,6 +39,17 @@ class ConversationTest {
             return true
         }
         override fun stop() = Unit
+    }
+
+    @Test fun mixedLanguageDictationIsOptIn() = runTest {
+        val device = Device()
+        val chat = Conversation(this, device, device)
+        assertFalse(chat.mixedLanguage)
+        chat.mixedLanguage = true
+        chat.record()
+        runCurrent()
+        assertTrue(device.mixed)
+        chat.cancel()
     }
 
     @Test fun editDictationThenSendAndReuseTranslation() = runTest {
