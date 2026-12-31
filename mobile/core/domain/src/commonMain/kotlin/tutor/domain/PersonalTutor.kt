@@ -26,15 +26,34 @@ interface PersonalTutor {
     suspend fun prepare(): Boolean
     /** A user-started transfer may still be running after the activity was recreated. */
     fun hasPendingPreparation(): Boolean = false
+    suspend fun downloadProgress(): Float
+    suspend fun translate(reply: String): String
+    suspend fun suggest(reply: String): String
     suspend fun answer(user: String, history: List<PersonalTurn>): PersonalAnswer
 }
 
 interface PersonalSpeech {
-    suspend fun recognizeEnglish(): String
+    suspend fun recognizeEnglish(autoFinish: Boolean, onPreview: (String) -> Unit, onTranscribing: () -> Unit): String
     fun stopListening()
     /** Completes when playback ends, so the UI can follow the spoken response. */
     suspend fun speakEnglish(text: String): Boolean
     fun stop()
+}
+
+/** End a voice turn after 1.2 s of quiet, ignoring short clicks before speech. */
+class SpeechPause {
+    private var spoken = 0
+    private var quiet = 0
+
+    val hasSpeech get() = spoken >= 200
+
+    fun update(meanAmplitude: Int, milliseconds: Int): Boolean {
+        if (meanAmplitude > 350) {
+            spoken += milliseconds
+            quiet = 0
+        } else quiet += milliseconds
+        return hasSpeech && quiet >= 1200
+    }
 }
 
 private val reasoning = Regex("""<\s*/?\s*think\b|thinking\s+process\s*:""", RegexOption.IGNORE_CASE)

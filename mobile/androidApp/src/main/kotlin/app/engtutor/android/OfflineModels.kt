@@ -44,6 +44,20 @@ internal class OfflineModels(context: Context) {
 
     fun hasPendingDownloads(): Boolean = ids.all.keys.any { it.startsWith("model:") }
 
+    suspend fun progress(): Float = withContext(Dispatchers.IO) {
+        val bytes = listOf(llm, whisper).sumOf { model ->
+            if (valid(File(directory, model.name), model)) return@sumOf model.bytes
+            val id = ids.getLong("model:${model.name}", -1L)
+            if (id < 0) return@sumOf 0L
+            downloads.query(DownloadManager.Query().setFilterById(id)).use { cursor ->
+                if (!cursor.moveToFirst()) 0L else
+                    cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                        .coerceIn(0L, model.bytes)
+            }
+        }
+        bytes.toFloat() / (llm.bytes + whisper.bytes)
+    }
+
     /** Queue both files while the app is visible. Transfers then survive activity/process loss. */
     suspend fun beginDownloads() = withContext(Dispatchers.IO) {
         listOf(llm, whisper).forEach { model ->

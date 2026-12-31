@@ -9,15 +9,23 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
 import dev.ffmpegkit.whisper.Whisper
 import dev.ffmpegkit.whisper.WhisperConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import tutor.domain.PersonalSpeech
+import tutor.domain.SpeechPause
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
@@ -43,7 +51,9 @@ internal class AndroidPersonalSpeech(
     @Volatile private var recording = false
     @Volatile private var stopRequested = false
 
-    override suspend fun recognizeEnglish(): String {
+    private val capture = Mutex()
+
+    override suspend fun recognizeEnglish(autoFinish: Boolean, onPreview: (String) -> Unit, onTranscribing: () -> Unit): String = capture.withLock {
         stopRequested = false
         if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             val granted = suspendCancellableCoroutine { continuation ->
@@ -54,21 +64,54 @@ internal class AndroidPersonalSpeech(
             if (!granted) error("Microphone permission denied")
         }
         check(!stopRequested) { "Recording stopped" }
+        check(activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         val path = models.ensureWhisper()
         check(!stopRequested) { "Recording stopped" }
-        val wav = withContext(Dispatchers.IO) { recordWav() }
-        return try {
-            withContext(Dispatchers.Default) {
-                val loaded = Whisper.loadModel(activity, path.absolutePath)
+        coroutineScope {
+            val loaded = Whisper.loadModel(activity, path.absolutePath)
+            try {
+                check(!stopRequested && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+                suspend fun transcribe(bytes: ByteArray): String = withContext(Dispatchers.Default) {
+                    val wav = File.createTempFile("utterance-", ".wav", activity.cacheDir)
+                    try {
+                        writeWav(wav, bytes)
+                        Whisper.transcribe(loaded, wav.absolutePath, WhisperConfig(language = "auto")).text.trim()
+                    } finally { wav.delete() }
+                }
+
+                // Preview at most one snapshot at a time. Never queue stale work on slower phones.
+                var preview: Job? = null
                 try {
-                    Whisper.transcribe(loaded, wav.absolutePath, WhisperConfig(language = "auto")).text.trim()
-                        .also { check(it.isNotBlank()) { "No speech recognized" } }
-                } finally { Whisper.releaseModel(loaded) }
-            }
-        } finally { wav.delete() }
+                    val pcm = withContext(Dispatchers.IO) {
+                        recordPcm(autoFinish) { snapshot ->
+                            if (preview?.isActive != true) {
+                                preview = this@coroutineScope.launch {
+                                    try {
+                                        val text = transcribe(snapshot)
+                                        if (recording && text.isNotBlank()) onPreview(text)
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (_: Exception) {
+                                        // The final recording can still be transcribed.
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    onTranscribing()
+                    preview?.cancelAndJoin()
+                    transcribe(pcm).also { check(it.isNotBlank()) { "No speech recognized" } }
+                } finally {
+                    preview?.cancel()
+                    withContext(kotlinx.coroutines.NonCancellable) { preview?.join() }
+                }
+            } finally { Whisper.releaseModel(loaded) }
+        }
     }
 
-    private suspend fun recordWav(): File {
+    private suspend fun recordPcm(autoFinish: Boolean, preview: (ByteArray) -> Unit): ByteArray {
+        var nextPreview = 64_000
+        val pause = SpeechPause()
         val rate = 16_000
         val minimum = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         check(minimum > 0) { "Microphone is unavailable" }
@@ -90,6 +133,17 @@ internal class AndroidPersonalSpeech(
                 if (!recording) break
                 check(count >= 0) { "Microphone read failed ($count)" }
                 pcm.write(buffer, 0, count)
+                if (count >= 2) {
+                    var sum = 0L
+                    for (i in 0 until count - 1 step 2) {
+                        sum += kotlin.math.abs((buffer[i].toInt() and 255) or (buffer[i + 1].toInt() shl 8))
+                    }
+                    if (pause.update((sum / (count / 2)).toInt(), count * 500 / rate) && autoFinish) break
+                    if (pause.hasSpeech && pcm.size() >= nextPreview) {
+                        preview(pcm.toByteArray())
+                        nextPreview += 64_000
+                    }
+                }
             }
         } finally {
             recording = false
@@ -98,9 +152,14 @@ internal class AndroidPersonalSpeech(
             recorder = null
         }
         check(pcm.size() > rate * 2 / 4) { "No speech recorded" }
-        val output = File.createTempFile("utterance-", ".wav", activity.cacheDir)
+        check(!autoFinish || pause.hasSpeech) { "No speech detected" }
+        return pcm.toByteArray()
+    }
+
+    private fun writeWav(output: File, pcm: ByteArray) {
+        val rate = 16_000
         output.outputStream().use { out ->
-            val length = pcm.size()
+            val length = pcm.size
             fun integer(value: Int, bytes: Int) { repeat(bytes) { out.write(value ushr (8 * it) and 0xff) } }
             out.write("RIFF".toByteArray())
             integer(length + 36, 4)
@@ -114,9 +173,8 @@ internal class AndroidPersonalSpeech(
             integer(16, 2)
             out.write("data".toByteArray())
             integer(length, 4)
-            pcm.writeTo(out)
+            out.write(pcm)
         }
-        return output
     }
 
     override suspend fun speakEnglish(text: String): Boolean {

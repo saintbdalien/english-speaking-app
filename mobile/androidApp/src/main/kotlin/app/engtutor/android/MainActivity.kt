@@ -7,6 +7,7 @@ import androidx.core.view.WindowCompat
 import tutor.App
 
 class MainActivity : ComponentActivity() {
+    private val foreground = androidx.compose.runtime.mutableStateOf(false)
     private lateinit var speech: AndroidPersonalSpeech
     private lateinit var tutor: AndroidPersonalTutor
 
@@ -17,7 +18,7 @@ class MainActivity : ComponentActivity() {
         val models = OfflineModels(this)
         speech = AndroidPersonalSpeech(this, models)
         tutor = AndroidPersonalTutor(models)
-        setContent { App(tutor, speech) }
+        setContent { App(tutor, speech, foreground.value) }
     }
 
     override fun onDestroy() {
@@ -26,7 +27,13 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    override fun onStart() {
+        super.onStart()
+        foreground.value = true
+    }
+
     override fun onStop() {
+        foreground.value = false
         speech.stop()
         super.onStop()
     }

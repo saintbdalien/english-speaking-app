@@ -6,6 +6,16 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class PersonalTutorTest {
+    @Test fun recognizesEndOnlyAfterSpeechAndSustainedSilence() {
+        val pause = SpeechPause()
+        repeat(30) { assertEquals(false, pause.update(0, 100)) }
+        repeat(5) { assertEquals(false, pause.update(1800, 100)) }
+        repeat(8) { assertEquals(false, pause.update(30, 100)) }
+        assertEquals(false, pause.update(1800, 100))
+        repeat(11) { assertEquals(false, pause.update(30, 100)) }
+        assertEquals(true, pause.update(30, 100))
+    }
+
     @Test fun onlyUsesFinalAnswerAfterReasoning() {
         val answer = parsePersonalAnswer("Hi", """<think>{"reply":"draft"}</think>
             {"reply":"Hi! How are you?"}""")
