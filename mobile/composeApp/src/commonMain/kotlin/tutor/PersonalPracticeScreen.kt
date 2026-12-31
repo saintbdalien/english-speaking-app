@@ -55,12 +55,14 @@ import tutor.domain.PersonalTutor
 import tutor.domain.findCorrectionRange
 import tutor.strings.Res
 import tutor.strings.manrope
+import tutor.strings.unbounded
+import androidx.compose.ui.text.style.TextAlign
 import kotlin.math.hypot
 
 private val ink = Color(0xFFF5FFF1)
-private val muted = Color(0xFFA1B3A5)
-private val canvas = Color(0xFF010402)
-private val alienGreen = Color(0xFFB5E878)
+private val muted = Color(0xFFCFC8F5)
+private val canvas = Color(0xFF0E0830)
+private val alienGreen = Color(0xFFC8FF5E)
 private val softGreen = Color(0xFF0B1C10)
 private val panel = Color(0xFF080D0A)
 private val panelRaised = Color(0xFF0C160F)
@@ -151,13 +153,21 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
     }
 
     Surface(Modifier.fillMaxSize(), color = canvas, contentColor = ink) {
+        if (!ready) {
+            WelcomeScene(font, preparing, error) {
+                error = null
+                preparing = true
+                attempt++
+            }
+            return@Surface
+        }
         var viewport by remember { mutableStateOf(IntSize.Zero) }
         Box(Modifier.fillMaxSize().onSizeChanged { viewport = it }) {
             AmbientLight(Modifier.fillMaxSize())
             VoiceAura(phase, Modifier.fillMaxSize())
             CompositionLocalProvider(LocalGlassLight provides Offset(viewport.width * 0.07f, viewport.height * 0.42f)) {
                 Column(
-                    Modifier.safeDrawingPadding().widthIn(max = 600.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp),
+                    Modifier.align(Alignment.Center).safeDrawingPadding().widthIn(max = 600.dp).fillMaxSize().padding(horizontal = 20.dp, vertical = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                     Header(font)
@@ -167,7 +177,11 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
                     }
                     Box(Modifier.weight(1f).fillMaxWidth()) {
                         if (exchanges.isEmpty()) {
-                            WelcomeScene(font, ready, preparing, attempt, { attempt++ }, Modifier.align(Alignment.Center))
+                            Text(
+                                "Нажми «Говорить» или напиши сообщение. Забыл английское слово? Скажи его по-русски.",
+                                Modifier.align(Alignment.Center).verticalScroll(rememberScrollState()),
+                                textAlign = TextAlign.Center, color = muted, fontFamily = font,
+                            )
                         } else Column(Modifier.fillMaxSize().verticalScroll(conversationScroll),
                             verticalArrangement = Arrangement.spacedBy(14.dp)) {
                             exchanges.forEach { exchange ->
@@ -186,7 +200,7 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
                             }
                         }
                     }
-                    if (ready) Composer(
+                    Composer(
                         font = font,
                         draft = draft,
                         onDraft = { draft = it.take(500) },
@@ -321,37 +335,50 @@ private fun AlienMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun WelcomeScene(
-    font: FontFamily,
-    ready: Boolean,
-    preparing: Boolean,
-    attempt: Int,
-    onPrepare: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Box(Modifier.size(214.dp), contentAlignment = Alignment.Center) {
-            AlienMark(Modifier.size(184.dp).shadow(22.dp, RoundedCornerShape(42.dp),
-                ambientColor = Color(0xFF7457FF).copy(alpha = 0.25f)))
-        }
-        Text("Говори свободно.", color = ink, fontFamily = font, fontWeight = FontWeight.ExtraBold,
-            style = MaterialTheme.typography.headlineMedium)
-        Text(if (ready) "Нажми «Говорить» или напиши сообщение. Забыл английское слово? Скажи его по-русски."
-            else "Один раз скачаем модели. Потом сможем общаться прямо на телефоне — без интернета, аккаунта и сервера.",
-            color = muted, fontFamily = font, style = MaterialTheme.typography.bodyMedium)
-        if (!ready) {
-            Spacer(Modifier.height(8.dp))
-            if (preparing) {
-                LinearProgressIndicator(Modifier.fillMaxWidth(0.72f), color = alienGreen,
-                    trackColor = softGreen)
-                Text("Модели скачиваются в фоне. Можно свернуть приложение и вернуться позже.", color = muted, fontFamily = font,
-                    style = MaterialTheme.typography.bodySmall)
-            } else {
-                GlassButton(if (attempt == 0) "Начать · загрузить модели" else "Попробовать снова",
-                    font, onPrepare, enabled = true, primary = true, modifier = Modifier.fillMaxWidth(0.82f))
-                Text("Qwen + Whisper · ~1,5 ГБ · затем работает без сети", color = muted.copy(alpha = 0.82f),
-                    fontFamily = font, fontSize = 11.sp)
+private fun WelcomeScene(font: FontFamily, preparing: Boolean, error: String?, onPrepare: () -> Unit) {
+    val purple = Color(0xFF140A3D)
+    val titleFont = FontFamily(Font(Res.font.unbounded, weight = FontWeight.SemiBold))
+    BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
+        val markSize = minOf(232.dp, maxWidth * 0.6f, (maxHeight - 475.dp).coerceAtLeast(112.dp))
+        Column(
+            Modifier.widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight).padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("English Speaking", color = alienGreen, fontFamily = font, fontSize = 15.sp,
+                fontWeight = FontWeight.Bold)
+            Column(Modifier.padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(24.dp)) {
+                Text("Hi! How are you?", Modifier.background(Color.White, RoundedCornerShape(
+                    22.dp, 22.dp, 22.dp, 4.dp)).padding(horizontal = 20.dp, vertical = 12.dp),
+                    color = purple, fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                    textAlign = TextAlign.Center)
+                AlienMark(Modifier.size(markSize))
+                Text("Говори\nсвободно.", Modifier.padding(top = 8.dp), color = Color.White,
+                    fontFamily = titleFont, fontWeight = FontWeight.SemiBold, fontSize = 32.sp,
+                    lineHeight = 38.sp, textAlign = TextAlign.Center)
+                Text("Болтай по-английски голосом.\nБез интернета и регистрации.",
+                    color = muted, fontFamily = font, fontSize = 17.sp, lineHeight = 25.sp,
+                    textAlign = TextAlign.Center)
+            }
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (preparing) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = alienGreen, trackColor = Color(0xFF392D73))
+                } else {
+                    if (error != null) Text(error, color = mistakeRed, fontFamily = font, textAlign = TextAlign.Center)
+                    Button(onClick = onPrepare, modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp),
+                        shape = RoundedCornerShape(30.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = alienGreen, contentColor = purple)) {
+                        Text(if (error == null) "Начать" else "Попробовать снова",
+                            fontFamily = font, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                    }
+                }
+                Text(if (preparing) "Загрузка идёт в фоне. Можно свернуть приложение."
+                    else "Один раз скачаем 1,5 ГБ · лучше по Wi-Fi",
+                    color = Color(0xFFB3AAE0), fontFamily = font, fontSize = 14.sp,
+                    lineHeight = 20.sp, textAlign = TextAlign.Center)
             }
         }
     }
