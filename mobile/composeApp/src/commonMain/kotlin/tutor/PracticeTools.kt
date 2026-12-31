@@ -43,7 +43,7 @@ internal fun summarize(messages: List<Message>, duration: String? = null): Pract
     val turns = messages.filter { it.user.isNotBlank() }
     if (turns.isEmpty()) return null
     val cards = turns.flatMap { m ->
-        m.answer?.corrections.orEmpty().mapNotNull { fix ->
+        m.corrections.mapNotNull { fix ->
             val range = findCorrectionRange(m.user, fix.original) ?: return@mapNotNull null
             ReviewCard(m.user.replaceRange(range, "___"), fix)
         }

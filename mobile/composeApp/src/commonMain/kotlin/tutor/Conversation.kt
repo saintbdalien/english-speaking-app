@@ -6,7 +6,7 @@ import tutor.domain.*
 import kotlin.time.TimeSource
 
 internal enum class Phase(val label: String) {
-    Idle("Слушаю"), Listening("Слушаю"), Transcribing("Распознаю"), Thinking("Думаю"),
+    Idle("Слушаю"), Listening("Слушаю"), Transcribing("Распознаю"), Reviewing("Проверяю фразу"), Thinking("Думаю"),
     Speaking("Говорю"), Translating("Перевожу"), Suggesting("Подбираю ответ")
 }
 
@@ -16,6 +16,7 @@ internal data class Message(
     val translation: String? = null,
     val suggestion: String? = null,
     val duration: String? = null,
+    val corrections: List<PersonalCorrection> = answer?.corrections.orEmpty(),
 )
 
 internal fun clock(seconds: Int) = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
@@ -25,6 +26,8 @@ internal class Conversation(
     private val scope: CoroutineScope,
     private val tutor: PersonalTutor,
     private val speech: PersonalSpeech,
+    initialCorrections: Boolean = true,
+    private val onCorrectionsChanged: (Boolean) -> Unit = {},
 ) {
     val messages = mutableStateListOf<Message>()
     var draft by mutableStateOf("")
@@ -48,7 +51,16 @@ internal class Conversation(
     private var resumeMic = false
     private var callStart = 0
     private var sendRecording = false
-    private var reviewJob: Job? = null
+    var correctionsEnabled by mutableStateOf(initialCorrections)
+        private set
+    private var correctionAudio: Job? = null
+
+    fun setCorrections(enabled: Boolean) {
+        correctionsEnabled = enabled
+        if (!enabled) correctionAudio?.cancel()
+        onCorrectionsChanged(enabled)
+    }
+
     private var operation: Job? = null
     private var timer: Job? = null
     val idle get() = phase == Phase.Idle
@@ -110,7 +122,6 @@ internal class Conversation(
 
     fun reset() {
         cancel()
-        reviewJob?.cancel()
         summary = null
         closeHints()
         messages.clear()
@@ -185,35 +196,51 @@ internal class Conversation(
     private suspend fun respond(text: String) {
         phase = Phase.Thinking
         caption = text
-        reviewJob?.cancel()
         val history = messages.mapNotNull { m -> m.answer?.let { PersonalTurn(m.user, it.reply) } }.takeLast(3)
         val index = messages.size
         messages.add(Message(user = text))
+        val fixes = if (correctionsEnabled) {
+            phase = Phase.Reviewing
+            try {
+                tutor.review(text).takeIf { correctionsEnabled }.orEmpty()
+            } catch (failure: Exception) {
+                currentCoroutineContext().ensureActive()
+                emptyList()
+            }
+        } else emptyList()
+        currentCoroutineContext().ensureActive()
+        messages[index] = Message(user = text, corrections = fixes)
+        phase = Phase.Thinking
         val answer = try {
-            tutor.answer(text, history)
+            coroutineScope {
+                // Generate while the learner hears the correction, but never play both at once.
+                if (call && speaker && fixes.isNotEmpty()) {
+                    val corrected = fixes.mapNotNull { fix ->
+                        findCorrectionRange(text, fix.original)?.let { it to fix.corrected }
+                    }.sortedByDescending { it.first.first }.fold(text) { phrase, (range, replacement) ->
+                        phrase.replaceRange(range, replacement)
+                    }
+                    correctionAudio = launch {
+                        try {
+                            speech.speakEnglish("Try saying: $corrected")
+                        } catch (failure: Exception) {
+                            ensureActive()
+                        }
+                    }
+                }
+                tutor.answer(text, history)
+            }
         } catch (failure: Exception) {
             currentCoroutineContext().ensureActive()
             messages.removeAt(index)
             draft = text
             throw failure
+        } finally {
+            correctionAudio = null
         }
         currentCoroutineContext().ensureActive()
-        messages[index] = Message(text, answer)
+        messages[index] = Message(text, answer.copy(corrections = fixes))
         caption = answer.reply
-        // Feedback is optional and must never hold the microphone or block playback.
-        reviewJob = scope.launch {
-            val fixes = try {
-                tutor.review(text)
-            } catch (failure: Exception) {
-                ensureActive()
-                return@launch
-            }
-            ensureActive()
-            if (fixes.isNotEmpty()) {
-                val current = messages[index]
-                messages[index] = current.copy(answer = answer.copy(corrections = fixes))
-            }
-        }
         if (!call || speaker) play(index)
     }
 
@@ -300,6 +327,7 @@ internal class Conversation(
 
     fun toggleSpeaker() {
         speaker = !speaker
+        if (!speaker) correctionAudio?.cancel()
         if (!speaker && phase == Phase.Speaking) cancel()
     }
 

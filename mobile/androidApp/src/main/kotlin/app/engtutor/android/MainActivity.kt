@@ -19,7 +19,13 @@ class MainActivity : ComponentActivity() {
         val models = OfflineModels(this)
         speech = AndroidPersonalSpeech(this, models)
         tutor = AndroidPersonalTutor(models)
-        setContent { App(tutor, speech, foreground.value) }
+        val settings = getSharedPreferences("practice", MODE_PRIVATE)
+        val corrections = settings.getBoolean("corrections", true)
+        setContent {
+            App(tutor, speech, foreground.value, corrections) { enabled ->
+                settings.edit().putBoolean("corrections", enabled).apply()
+            }
+        }
     }
 
     override fun onDestroy() {

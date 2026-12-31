@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -70,7 +71,8 @@ private val violet = Color(0xFF5136D6)
 private val mistakeRed = Color(0xFFFF8A98)
 
 @Composable
-internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech, foreground: Boolean) {
+internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech, foreground: Boolean,
+    initialCorrections: Boolean, onCorrectionsChanged: (Boolean) -> Unit) {
     val font = FontFamily(Font(Res.font.manrope))
     var ready by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf(false) }
@@ -109,7 +111,7 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
             }
         } else {
             val scope = rememberCoroutineScope()
-            val chat = remember(tutor, speech) { Conversation(scope, tutor, speech) }
+            val chat = remember(tutor, speech) { Conversation(scope, tutor, speech, initialCorrections, onCorrectionsChanged) }
             DisposableEffect(chat) { onDispose { chat.cancel() } }
             LaunchedEffect(foreground) {
                 if (!foreground) {
@@ -169,7 +171,7 @@ private fun AlienMark(modifier: Modifier = Modifier, tile: Boolean = true, phase
             drawPath(bubble, Brush.radialGradient(colorStops = arrayOf(
                 0f to Color(0xFFEDFF9E), 0.55f to Color(0xFFC8FF5E), 1f to Color(0xFF79D62E)),
                 center = Offset(195f, 143f), radius = 410f))
-            val thinking = phase == Phase.Thinking || phase == Phase.Transcribing
+            val thinking = phase == Phase.Thinking || phase == Phase.Reviewing || phase == Phase.Transcribing
             withTransform({
                 if (thinking) translate(10f, -18f)
                 scale(1f, blink, Offset(256f, 228f))
@@ -355,6 +357,7 @@ private fun Chat(c: Conversation) {
                 }
                 Action(Symbol.Edit, "Новый разговор", click = c::reset)
             }
+            CorrectionSwitch(c)
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 if (c.messages.isEmpty()) Topics(c)
                 else Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(6.dp, 18.dp),
@@ -368,23 +371,8 @@ private fun Chat(c: Conversation) {
                                 Text(m.user, Modifier.widthIn(max = 310.dp)
                                     .background(violet, RoundedCornerShape(22.dp, 22.dp, 6.dp, 22.dp)).padding(16.dp, 11.dp))
                             }
+                            Corrections(m)
                             m.answer?.let { answer ->
-                                answer.corrections.forEach { fix ->
-                                    val range = findCorrectionRange(m.user, fix.original) ?: return@forEach
-                                    Column(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(20.dp)).padding(16.dp)) {
-                                        Text(buildAnnotatedString {
-                                            append(m.user.substring(0, range.first))
-                                            pushStyle(SpanStyle(color = mistakeRed, textDecoration = TextDecoration.LineThrough))
-                                            append(m.user.substring(range))
-                                            pop()
-                                            pushStyle(SpanStyle(color = alienGreen, fontWeight = FontWeight.Bold))
-                                            append(" " + fix.corrected)
-                                            pop()
-                                            append(m.user.substring(range.last + 1))
-                                        })
-                                        Text(fix.explanation, Modifier.padding(top = 6.dp), color = muted, fontSize = 14.sp)
-                                    }
-                                }
                                 Reveal {
                                     Column {
                                         Text(answer.reply)
@@ -406,6 +394,39 @@ private fun Chat(c: Conversation) {
             }
             c.error?.let { Text(it, color = mistakeRed, fontSize = 14.sp, lineHeight = 19.sp) }
             Composer(c)
+        }
+    }
+}
+
+@Composable
+private fun CorrectionSwitch(c: Conversation) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+        .toggleable(value = c.correctionsEnabled, role = Role.Switch, onValueChange = c::setCorrections)
+        .padding(horizontal = 10.dp).heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text("Исправлять ошибки", Modifier.weight(1f), color = muted, fontSize = 15.sp)
+        Switch(checked = c.correctionsEnabled, onCheckedChange = null,
+            colors = SwitchDefaults.colors(checkedTrackColor = alienGreen, checkedThumbColor = canvas,
+                uncheckedTrackColor = raised, uncheckedThumbColor = muted))
+    }
+}
+
+@Composable
+private fun Corrections(m: Message) {
+    m.corrections.forEach { fix ->
+        val range = findCorrectionRange(m.user, fix.original) ?: return@forEach
+        Column(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(20.dp)).padding(16.dp)) {
+            Text(buildAnnotatedString {
+                append(m.user.substring(0, range.first))
+                pushStyle(SpanStyle(color = mistakeRed, textDecoration = TextDecoration.LineThrough))
+                append(m.user.substring(range))
+                pop()
+                pushStyle(SpanStyle(color = alienGreen, fontWeight = FontWeight.Bold))
+                append(" " + fix.corrected)
+                pop()
+                append(m.user.substring(range.last + 1))
+            })
+            Text(fix.explanation, Modifier.padding(top = 6.dp), color = muted, fontSize = 14.sp)
         }
     }
 }
@@ -523,9 +544,13 @@ private fun CallScreen(c: Conversation) {
                     Action(Symbol.Mini, "Свернуть разговор") { c.mini = true }
                 }
             }
+            CorrectionSwitch(c)
+            val reviewed = c.messages.lastOrNull()?.takeIf {
+                it.corrections.isNotEmpty() && (c.phase == Phase.Thinking || c.phase == Phase.Speaking)
+            }
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(Modifier.size(280.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(if (reviewed == null) 280.dp else 120.dp), contentAlignment = Alignment.Center) {
                     Canvas(Modifier.fillMaxSize()) {
                         drawRect(Brush.radialGradient(listOf(alienGreen.copy(alpha = intensity * pulse * 0.7f),
                             Color.Transparent), center, size.minDimension / 2))
@@ -537,7 +562,8 @@ private fun CallScreen(c: Conversation) {
                         }, false, c.phase)
                 }
                 Text(c.status, color = alienGreen, fontWeight = FontWeight.Bold)
-                Text(c.caption, Modifier.padding(12.dp), fontSize = 23.sp, lineHeight = 31.sp,
+                if (reviewed != null) Corrections(reviewed)
+                if (reviewed == null || c.phase == Phase.Speaking) Text(c.caption, Modifier.padding(12.dp), fontSize = 23.sp, lineHeight = 31.sp,
                     fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 if (c.phase == Phase.Speaking) Text("Нажмите на маскота, чтобы перебить",
                     textAlign = TextAlign.Center, color = muted, fontSize = 14.sp)

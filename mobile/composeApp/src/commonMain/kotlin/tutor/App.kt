@@ -30,9 +30,10 @@ import tutor.ui.SupportingText
 import tutor.ui.TutorTheme
 
 @Composable
-fun App(personalTutor: PersonalTutor? = null, personalSpeech: PersonalSpeech? = null, foreground: Boolean = true) {
+fun App(personalTutor: PersonalTutor? = null, personalSpeech: PersonalSpeech? = null, foreground: Boolean = true,
+    initialCorrections: Boolean = true, onCorrectionsChanged: (Boolean) -> Unit = {}) {
     if (personalTutor != null && personalSpeech != null) {
-        TutorTheme { PersonalPracticeScreen(personalTutor, personalSpeech, foreground) }
+        TutorTheme { PersonalPracticeScreen(personalTutor, personalSpeech, foreground, initialCorrections, onCorrectionsChanged) }
     } else TutorTheme { PracticeShell() }
 }
 

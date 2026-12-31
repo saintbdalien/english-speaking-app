@@ -11,7 +11,13 @@ class ConversationTest {
         var suggestions = 0
         override suspend fun lookup(russian: String) = if (russian == "выставка") "exhibition" else error("unknown")
         var review: CompletableDeferred<List<PersonalCorrection>>? = null
-        override suspend fun review(user: String) = review?.await().orEmpty()
+        var reviews = 0
+        val spoken = mutableListOf<String>()
+        var answerGate: CompletableDeferred<Unit>? = null
+        override suspend fun review(user: String): List<PersonalCorrection> {
+            reviews++
+            return review?.await().orEmpty()
+        }
         var requests = 0
         var mixed = false
         var translations = 0
@@ -29,6 +35,7 @@ class ConversationTest {
         }
         override suspend fun answer(user: String, history: List<PersonalTurn>): PersonalAnswer {
             requests++
+            answerGate?.await()
             return PersonalAnswer("Which movie?", emptyList())
         }
         override suspend fun recognizeEnglish(autoFinish: Boolean, mixedLanguage: Boolean, onPreview: (String) -> Unit,
@@ -42,6 +49,7 @@ class ConversationTest {
         override fun stopListening() { recording.complete("I saw a film.") }
         override suspend fun speakEnglish(text: String): Boolean {
             speaks++
+            spoken.add(text)
             delay(1000)
             return true
         }
@@ -220,7 +228,7 @@ class ConversationTest {
         assertEquals(0, device.requests)
     }
 
-    @Test fun feedbackDoesNotDelaySpeechOrLeakIntoNewConversation() = runTest {
+    @Test fun pendingReviewBlocksReplyAndCannotLeakIntoNewConversation() = runTest {
         val device = Device()
         val pending = CompletableDeferred<List<PersonalCorrection>>()
         device.review = pending
@@ -228,7 +236,9 @@ class ConversationTest {
         chat.edit("I go yesterday")
         chat.send()
         runCurrent()
-        assertEquals(1, device.speaks)
+        assertEquals(Phase.Reviewing, chat.phase)
+        assertEquals(0, device.speaks)
+        assertEquals(0, device.requests)
         chat.reset()
         chat.edit("Another question")
         device.review = null
@@ -249,5 +259,66 @@ class ConversationTest {
         advanceUntilIdle()
         assertEquals("Which movie?", chat.lastReply)
         assertNull(chat.error)
+    }
+
+    @Test fun correctionsAreVisibleBeforeAnswerAndSpokenFirstInCall() = runTest {
+        val device = Device()
+        val fix = PersonalCorrection("go", "went", "Прошедшее время")
+        device.review = CompletableDeferred(listOf(fix))
+        device.answerGate = CompletableDeferred()
+        val chat = Conversation(this, device, device)
+        chat.beginCall()
+        device.recording.complete("Yesterday I go to work")
+        chat.record()
+        runCurrent()
+        assertNull(chat.lastReply)
+        assertEquals(listOf(fix), chat.messages.single().corrections)
+        assertEquals(listOf("Try saying: Yesterday I went to work"), device.spoken)
+        device.answerGate!!.complete(Unit)
+        advanceTimeBy(1100)
+        assertEquals("Which movie?", device.spoken.last())
+        assertEquals(listOf(fix), chat.messages.single().answer!!.corrections)
+        chat.hangup()
+        assertEquals(fix, chat.summary!!.cards.single().fix)
+    }
+
+    @Test fun switchingOffSkipsReviewAcrossResetAndCalls() = runTest {
+        val device = Device()
+        var saved = true
+        val chat = Conversation(this, device, device, onCorrectionsChanged = { saved = it })
+        chat.setCorrections(false)
+        assertFalse(saved)
+        chat.edit("Hello")
+        chat.send()
+        advanceUntilIdle()
+        chat.reset()
+        chat.beginCall()
+        device.stopListening()
+        chat.record()
+        runCurrent()
+        chat.hangup()
+        assertEquals(0, device.reviews)
+        assertEquals(2, device.requests)
+        assertEquals(2, device.speaks)
+        chat.setCorrections(true)
+        chat.edit("Hi")
+        chat.send()
+        advanceUntilIdle()
+        assertEquals(1, device.reviews)
+    }
+
+    @Test fun disablingDuringReviewDropsPendingFeedbackButKeepsReply() = runTest {
+        val device = Device()
+        val pending = CompletableDeferred<List<PersonalCorrection>>()
+        device.review = pending
+        val chat = Conversation(this, device, device)
+        chat.edit("I go yesterday")
+        chat.send()
+        runCurrent()
+        chat.setCorrections(false)
+        pending.complete(listOf(PersonalCorrection("go", "went", "Past")))
+        advanceUntilIdle()
+        assertTrue(chat.messages.single().corrections.isEmpty())
+        assertEquals("Which movie?", chat.lastReply)
     }
 }
