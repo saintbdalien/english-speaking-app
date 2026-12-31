@@ -18,6 +18,7 @@ class ConversationTest {
             reviews++
             return review?.await().orEmpty()
         }
+        var finalGate: CompletableDeferred<Unit>? = null
         var requests = 0
         var mixed = false
         var translations = 0
@@ -44,6 +45,7 @@ class ConversationTest {
             onPreview("I saw")
             val text = recording.await()
             onTranscribing()
+            finalGate?.await()
             return text
         }
         override fun stopListening() { recording.complete("I saw a film.") }
@@ -320,5 +322,89 @@ class ConversationTest {
         advanceUntilIdle()
         assertTrue(chat.messages.single().corrections.isEmpty())
         assertEquals("Which movie?", chat.lastReply)
+    }
+
+    @Test fun cancelPendingAnswerRestoresDraftWithoutGhostMessage() = runTest {
+        val device = Device()
+        device.answerGate = CompletableDeferred()
+        val chat = Conversation(this, device, device)
+        chat.edit("Hello!")
+        chat.send()
+        runCurrent()
+        chat.cancel()
+        device.answerGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertTrue(chat.messages.isEmpty())
+        assertEquals("Hello!", chat.draft)
+        assertEquals(0, device.speaks)
+    }
+
+    @Test fun backgroundCannotStartLateAudioOrLoseTypedMessage() = runTest {
+        val device = Device()
+        device.answerGate = CompletableDeferred()
+        val chat = Conversation(this, device, device)
+        chat.edit("Hello!")
+        chat.send()
+        runCurrent()
+        chat.background()
+        device.answerGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(0, device.speaks)
+        assertEquals("Hello!", chat.draft)
+    }
+
+    @Test fun muteDuringTranscriptionStopsSubmission() = runTest {
+        val device = Device()
+        val chat = Conversation(this, device, device)
+        device.finalGate = CompletableDeferred()
+        device.stopListening()
+        chat.beginCall()
+        chat.record()
+        runCurrent()
+        assertEquals(Phase.Transcribing, chat.phase)
+        chat.toggleMic()
+        device.finalGate!!.complete(Unit)
+        runCurrent()
+        assertEquals(0, device.requests)
+        chat.hangup()
+    }
+
+    @Test fun tooLongVoiceTurnOpensEditorAndDoesNotSubmit() = runTest {
+        val device = Device()
+        val chat = Conversation(this, device, device)
+        device.recording.complete("a".repeat(501))
+        chat.beginCall()
+        chat.record()
+        runCurrent()
+        assertTrue(chat.muted && chat.mini)
+        assertEquals(500, chat.draft.length)
+        assertEquals(0, device.requests)
+        chat.hangup()
+    }
+
+    @Test fun retryAfterFailedCallOpensEditorAndPreservesEarlierText() = runTest {
+        val device = Device()
+        device.answerGate = CompletableDeferred<Unit>().apply { completeExceptionally(IllegalStateException()) }
+        val chat = Conversation(this, device, device)
+        chat.edit("Earlier")
+        chat.beginCall()
+        device.stopListening()
+        chat.record()
+        runCurrent()
+        assertTrue(chat.mini && chat.muted)
+        assertEquals("Earlier I saw a film.", chat.draft)
+        chat.hangup()
+    }
+
+    @Test fun hintCannotSilentlyTruncateTheDraft() = runTest {
+        val device = Device()
+        val chat = Conversation(this, device, device)
+        chat.edit("a".repeat(498))
+        chat.hint(HintLevel.Word, "выставка")
+        runCurrent()
+        chat.insertHint()
+        assertEquals(498, chat.draft.length)
+        assertNotNull(chat.error)
+        assertTrue(chat.hintsOpen)
     }
 }

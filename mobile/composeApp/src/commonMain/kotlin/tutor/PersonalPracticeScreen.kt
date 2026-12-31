@@ -76,9 +76,18 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
     val font = FontFamily(Font(Res.font.manrope))
     var ready by remember { mutableStateOf(false) }
     var opened by remember { mutableStateOf(false) }
-    var preparing by remember { mutableStateOf(tutor.hasPendingPreparation()) }
+    var preparing by remember { mutableStateOf(false) }
     var progress by remember { mutableFloatStateOf(0f) }
     var error by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(tutor) {
+        try {
+            if (tutor.canResumePreparation() && !ready && error == null) preparing = true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            error = "Не удалось проверить файлы. Попробуй ещё раз."
+        }
+    }
     LaunchedEffect(preparing) {
         if (!preparing) return@LaunchedEffect
         val monitor = launch {
@@ -114,9 +123,7 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
             val chat = remember(tutor, speech) { Conversation(scope, tutor, speech, initialCorrections, onCorrectionsChanged) }
             DisposableEffect(chat) { onDispose { chat.cancel() } }
             LaunchedEffect(foreground) {
-                if (!foreground) {
-                    if (chat.call) chat.hangup() else if (chat.recording || chat.phase == Phase.Speaking) chat.cancel()
-                }
+                if (!foreground) chat.background()
             }
             LaunchedEffect(chat.call, chat.muted, chat.phase, foreground) {
                 if (foreground && chat.call && !chat.muted && chat.idle) chat.record()

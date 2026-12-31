@@ -24,8 +24,8 @@ data class PersonalAnswer(
 interface PersonalTutor {
     /** Downloads the model once if needed, then prepares local inference. */
     suspend fun prepare(): Boolean
-    /** A user-started transfer may still be running after the activity was recreated. */
-    fun hasPendingPreparation(): Boolean = false
+    /** All files are installed or already queued by the user. */
+    suspend fun canResumePreparation(): Boolean = false
     suspend fun downloadProgress(): Float
     suspend fun translate(reply: String): String
     suspend fun lookup(russian: String): String
@@ -63,6 +63,7 @@ class SpeechPause {
 private val cyrillic = Regex("[А-Яа-яЁё]")
 private fun spokenForm(text: String) = text.lowercase().filter(Char::isLetterOrDigit)
 
+private val extraSpeaker = Regex("""(?im)^[ \t]*(?:learner|user|assistant|tutor):[ \t]*""")
 private val reasoning = Regex("""<\s*/?\s*think\b|thinking\s+process\s*:""", RegexOption.IGNORE_CASE)
 
 /** Discard drafts before looking for JSON, since they may contain example answers. */
@@ -71,15 +72,17 @@ fun parsePersonalAnswer(user: String, output: String, allowPlain: Boolean = true
     val final = (if (closing < 0) output else output.substring(closing + 8)).trim()
     require(final.isNotEmpty() && !reasoning.containsMatchIn(final))
     // Small models can continue the example dialogue beyond the requested turn.
-    val turn = final.substringBefore("\nLearner:")
+    val spoken = final.removePrefix("Assistant:").removePrefix("Tutor:").trim()
+    val turn = extraSpeaker.find(spoken)?.let { spoken.take(it.range.first).trimEnd() } ?: spoken
+    require(turn.isNotBlank())
     val start = turn.indexOf('{')
     val end = turn.lastIndexOf('}')
     val body = if (start >= 0 && end > start) {
-        runCatching { Json.parseToJsonElement(final.substring(start, end + 1)) as? JsonObject }.getOrNull()
+        runCatching { Json.parseToJsonElement(turn.substring(start, end + 1)) as? JsonObject }.getOrNull()
     } else null
     if (body == null) {
         require(allowPlain && start < 0 && end < 0 && !final.startsWith("```"))
-        return PersonalAnswer(final.take(800), emptyList())
+        return PersonalAnswer(turn.take(800), emptyList())
     }
     val reply = body.string("reply").take(800).trim()
     require(reply.isNotEmpty())
@@ -102,7 +105,7 @@ private fun parseCorrections(user: String, body: JsonObject): List<PersonalCorre
         val corrected = candidate.string("corrected").trim()
         val explanation = candidate.string("explanation").trim()
         val range = findCorrectionRange(user, original)
-        if (range == null || corrected.isEmpty() || explanation.isEmpty() ||
+        if (range == null || original.length > 200 || corrected.length > 200 || spokenForm(corrected).isEmpty() || explanation.isEmpty() ||
             cyrillic.containsMatchIn(corrected) || spokenForm(original) == spokenForm(corrected) || used.any { range.first <= it.last && it.first <= range.last }
         ) null else {
             used += range

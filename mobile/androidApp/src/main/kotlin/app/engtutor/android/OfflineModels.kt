@@ -42,7 +42,11 @@ internal class OfflineModels(context: Context) {
         "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
     )
 
-    fun hasPendingDownloads(): Boolean = listOf(llm, whisper).any { ids.contains("model:${it.name}") }
+    suspend fun canResumePreparation(): Boolean = withContext(Dispatchers.IO) {
+        listOf(llm, whisper).all { model ->
+            ids.contains("model:${model.name}") || valid(File(directory, model.name), model)
+        }
+    }
 
     suspend fun progress(): Float = withContext(Dispatchers.IO) {
         val bytes = listOf(llm, whisper).sumOf { model ->
@@ -176,8 +180,9 @@ internal class OfflineModels(context: Context) {
     private fun clearDownload(model: Model) {
         val key = "model:${model.name}"
         val id = ids.getLong(key, -1L)
-        if (id >= 0L) downloads.remove(id)
-        ids.edit().remove(key).commit()
+        if (id < 0L) return
+        downloads.remove(id)
+        ids.edit().remove(key).apply()
         stagedFile(model).delete()
     }
 

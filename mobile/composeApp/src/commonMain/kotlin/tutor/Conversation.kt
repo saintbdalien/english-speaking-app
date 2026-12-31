@@ -112,7 +112,31 @@ internal class Conversation(
         }
     }
 
+    fun background() {
+        if (call) hangup() else {
+            cancel()
+            closeHints()
+        }
+    }
+
+    private fun recoverText(text: String) {
+        val combined = listOf(draft.trimEnd(), text).filter(String::isNotEmpty).joinToString(" ")
+        draft = combined.take(500)
+        if (call) {
+            muted = true
+            mini = true
+        }
+        if (combined.length > 500) error = "Сохранены первые 500 символов. Проверь текст."
+    }
+
     fun cancel() {
+        if (!call && (phase == Phase.Thinking || phase == Phase.Reviewing)) {
+            val pending = messages.lastOrNull()
+            if (pending != null && pending.answer == null && pending.user.isNotBlank()) {
+                messages.removeAt(messages.lastIndex)
+                recoverText(pending.user)
+            }
+        }
         operation?.cancel()
         speech.stop()
         if (!call) timer?.cancel()
@@ -160,7 +184,12 @@ internal class Conversation(
 
     fun insertHint() {
         if (hintText.isBlank()) return
-        edit(listOf(draft.trimEnd(), hintText).filter(String::isNotEmpty).joinToString(" "))
+        val combined = listOf(draft.trimEnd(), hintText).filter(String::isNotEmpty).joinToString(" ")
+        if (combined.length > 500) {
+            error = "Подсказка не помещается. Сократи сообщение."
+            return
+        }
+        edit(combined)
         closeHints()
     }
 
@@ -233,7 +262,7 @@ internal class Conversation(
         } catch (failure: Exception) {
             currentCoroutineContext().ensureActive()
             messages.removeAt(index)
-            draft = text
+            recoverText(text)
             throw failure
         } finally {
             correctionAudio = null
@@ -274,8 +303,7 @@ internal class Conversation(
                 error = when {
                     failure is MicrophoneDenied -> "Разреши доступ к микрофону в настройках приложения."
                     partial.isNotBlank() -> {
-                        draft = listOf(draft.trimEnd(), partial).filter(String::isNotEmpty).joinToString(" ").take(500)
-                        if (call) mini = true
+                        recoverText(partial)
                         "Фраза могла оборваться. Проверь текст и нажми «Отправить»."
                     }
                     else -> "Не расслышал фразу. Попробуй ещё раз."
@@ -293,9 +321,7 @@ internal class Conversation(
                 hintsOpen = true
                 hintText = tutor.lookup(word).also { currentCoroutineContext().ensureActive() }
             } else if (text.length > 500) {
-                draft = text.take(500)
-                error = "Фраза слишком длинная. Проверь текст перед отправкой."
-                if (call) muted = true
+                recoverText(text)
             } else if (sendRecording) respond(text) else draft = text
         }
     }
@@ -310,6 +336,7 @@ internal class Conversation(
     fun beginCall() {
         if (!idle) return
         mini = false
+        caption = ""
         muted = false
         speaker = true
         callStart = messages.size
@@ -319,7 +346,7 @@ internal class Conversation(
 
     fun toggleMic() {
         muted = !muted
-        if (muted && recording) {
+        if (muted && (recording || phase == Phase.Transcribing)) {
             caption = ""
             cancel()
         }
@@ -334,10 +361,11 @@ internal class Conversation(
     fun hangup() {
         if (!call) return
         error = null
+        cancel()
         call = false
+        timer?.cancel()
         muted = false
         mini = false
-        cancel()
         closeHints()
         summary = summarize(messages.drop(callStart), clock(elapsed))
         messages.add(Message(duration = clock(elapsed)))

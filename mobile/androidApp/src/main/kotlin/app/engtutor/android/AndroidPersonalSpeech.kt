@@ -15,6 +15,7 @@ import dev.ffmpegkit.whisper.WhisperConfig
 import dev.ffmpegkit.whisper.WhisperModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -44,7 +45,7 @@ internal class AndroidPersonalSpeech(
     }
     private val ttsReady = CompletableDeferred<Boolean>()
     private val tts = TextToSpeech(activity) { ttsReady.complete(it == TextToSpeech.SUCCESS) }
-    private var recorder: AudioRecord? = null
+    @Volatile private var recorder: AudioRecord? = null
     @Volatile private var recording = false
     @Volatile private var stopRequested = false
 
@@ -57,6 +58,8 @@ internal class AndroidPersonalSpeech(
         check(!closed)
         try {
             recognize(autoFinish, mixedLanguage, onPreview, onTranscribing)
+        } catch (_: SecurityException) {
+            throw tutor.domain.MicrophoneDenied()
         } finally {
             if (closed) releaseWhisper()
         }
@@ -78,7 +81,13 @@ internal class AndroidPersonalSpeech(
         coroutineContext.ensureActive()
         if (native != null) return native.also { check(it.isNotBlank()) { "No speech recognized" } }
         check(!stopRequested && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
-        val loaded = whisper ?: Whisper.loadModel(activity, models.ensureWhisper().absolutePath).also { whisper = it }
+        val loaded = whisper ?: run {
+            val path = models.ensureWhisper().absolutePath
+            withContext(NonCancellable) {
+                Whisper.loadModel(activity, path).also { whisper = it }
+            }
+        }
+        coroutineContext.ensureActive()
         check(!stopRequested && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
         val pcm = withContext(Dispatchers.IO) { recordPcm(autoFinish) }
         val started = android.os.SystemClock.elapsedRealtime()
@@ -102,39 +111,46 @@ internal class AndroidPersonalSpeech(
         val minimum = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         check(minimum > 0) { "Microphone is unavailable" }
         val buffer = ByteArray(maxOf(minimum, 3200))
+        if (activity.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            throw tutor.domain.MicrophoneDenied()
+        }
         val audio = AudioRecord(
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
             rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, buffer.size,
         )
-        check(audio.state == AudioRecord.STATE_INITIALIZED) { "Microphone is unavailable" }
-        recorder = audio
         val pcm = ByteArrayOutputStream()
         try {
+            check(audio.state == AudioRecord.STATE_INITIALIZED) { "Microphone is unavailable" }
+            coroutineContext.ensureActive()
+            check(!stopRequested)
+            recorder = audio
             audio.startRecording()
             recording = !stopRequested
-            // Tap again to finish; ten seconds is the safety limit for one utterance.
-            while (recording && pcm.size() < rate * 2 * 10) {
+            // Match the system recognizer limit and stop early on silence.
+            while (recording && pcm.size() < rate * 2 * 30) {
                 coroutineContext.ensureActive()
                 val count = audio.read(buffer, 0, buffer.size)
                 if (!recording) break
-                check(count >= 0) { "Microphone read failed ($count)" }
+                check(count > 0) { "Microphone read failed ($count)" }
                 pcm.write(buffer, 0, count)
                 if (count >= 2) {
                     var sum = 0L
                     for (i in 0 until count - 1 step 2) {
                         sum += kotlin.math.abs((buffer[i].toInt() and 255) or (buffer[i + 1].toInt() shl 8))
                     }
+                    if (!pause.hasSpeech && pcm.size() > rate * 2 * 10) break
                     if (pause.update((sum / (count / 2)).toInt(), count * 500 / rate) && autoFinish) break
                 }
             }
         } finally {
             recording = false
-            if (audio.recordingState == AudioRecord.RECORDSTATE_RECORDING) audio.stop()
-            audio.release()
             recorder = null
+            try {
+                if (audio.recordingState == AudioRecord.RECORDSTATE_RECORDING) audio.stop()
+            } finally { audio.release() }
         }
         check(pcm.size() > rate * 2 / 4) { "No speech recorded" }
-        check(!autoFinish || pause.hasSpeech) { "No speech detected" }
+        check(pause.hasSpeech) { "No speech detected" }
         return pcm.toByteArray()
     }
 

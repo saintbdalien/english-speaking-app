@@ -68,6 +68,10 @@ internal class DeviceDictation(private val context: Context) {
                 }
                 override fun onError(error: Int) {
                     if (active !== engine || result.isCompleted) return
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        result.completeExceptionally(tutor.domain.MicrophoneDenied())
+                        return
+                    }
                     val silence = error == SpeechRecognizer.ERROR_NO_MATCH ||
                         error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT
                     if (!silence) unavailable = true

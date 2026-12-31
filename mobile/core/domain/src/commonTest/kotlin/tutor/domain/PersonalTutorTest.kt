@@ -6,6 +6,15 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class PersonalTutorTest {
+    @Test fun doesNotSpeakFabricatedDialogueAfterAnswer() {
+        assertEquals("Hello!", parsePersonalAnswer("Hi", "Hello!\nLearner: Hi again").reply)
+        assertEquals("Hello!", parsePersonalAnswer("Hi", "Hello!\n  User: Hi again").reply)
+    }
+
+    @Test fun rejectsPunctuationAsAReplacement() {
+        kotlin.test.assertTrue(parseReview("I go", """{"corrections":[{"original":"go","corrected":"...","explanation":"test"}]}""").isEmpty())
+    }
+
     @Test fun optionalReviewIsStrictAndRequiresGroundedCorrections() {
         assertEquals(emptyList(), parseReview("Hi", """{"corrections":["""))
         assertEquals(emptyList(), parseReview("Hi", "<think>draft"))

@@ -4,6 +4,9 @@ import dev.ffmpegkit.llama.Llama
 import dev.ffmpegkit.llama.LlamaConfig
 import dev.ffmpegkit.llama.LlamaModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,16 +47,22 @@ internal class AndroidPersonalTutor(private val models: OfflineModels) : Persona
         parsePersonalAnswer(text, result.text, allowPlain = false).reply
     }
 
-    override fun hasPendingPreparation(): Boolean = models.hasPendingDownloads()
+    override suspend fun canResumePreparation() = models.canResumePreparation()
 
     override suspend fun prepare(): Boolean {
         if (model != null) return true
         models.beginDownloads()
         val path = models.ensureLlm()
         models.ensureWhisper()
-        model = withContext(Dispatchers.Default) {
-            Llama.loadModel(path.absolutePath, LlamaConfig(contextSize = 2048, threads = 4, temperature = 0f))
+        // Preserve ownership of the native handle if the activity closes during loading.
+        withContext(NonCancellable) {
+            val loaded = withContext(Dispatchers.Default) {
+                Llama.loadModel(path.absolutePath, LlamaConfig(contextSize = 2048, threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4), temperature = 0f))
+            }
+            if (closed) Llama.releaseModel(loaded) else model = loaded
         }
+        coroutineContext.ensureActive()
+        check(!closed)
         models.removePreviousLlm()
         return true
     }
@@ -82,8 +91,7 @@ internal class AndroidPersonalTutor(private val models: OfflineModels) : Persona
                     "promptMs=${it.promptEvalTimeMs} generationMs=${it.generateTimeMs} tokens=${it.tokensGenerated}")
             }
         }
-        val reply = result.text.substringBefore("\nUser:").substringBefore("\nLearner:")
-        return parsePersonalAnswer(user, reply).copy(corrections = emptyList())
+        return parsePersonalAnswer(user, result.text).copy(corrections = emptyList())
     }
 
     override suspend fun review(user: String) = infer { loaded ->
