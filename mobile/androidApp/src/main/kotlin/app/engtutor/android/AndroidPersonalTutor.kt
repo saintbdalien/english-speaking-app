@@ -21,6 +21,9 @@ internal class AndroidPersonalTutor(private val models: OfflineModels) : Persona
 
     override suspend fun translate(reply: String) = assist(reply, "Translate the text into natural Russian.")
 
+    override suspend fun lookup(russian: String) =
+        assist(russian, "Translate this Russian word or phrase into English. Give just one translation.")
+
     override suspend fun suggest(reply: String) = assist(reply, "Write one short, simple English answer as the learner.")
 
     private suspend fun assist(text: String, instruction: String) = inference.withLock {

@@ -317,6 +317,10 @@ private fun Link(icon: Symbol, label: String, enabled: Boolean, click: () -> Uni
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun Chat(c: Conversation) {
+    if (c.hintsOpen) HintDialog(c)
+    c.summary?.let { summary ->
+        SummaryDialog(summary) { c.summary = null }
+    }
     BackHandler(enabled = c.call || c.recording) {
         if (c.call && c.mini) c.hangup() else if (c.call) c.mini = true else c.cancel()
     }
@@ -344,6 +348,11 @@ private fun Chat(c: Conversation) {
                             onClickLabel = if (c.mixedLanguage) "Диктовать на английском" else "Включить русский и английский"
                         ) { c.mixedLanguage = !c.mixedLanguage }
                         .padding(horizontal = 12.dp, vertical = 14.dp))
+                if (c.messages.any { it.user.isNotBlank() }) {
+                    TextButton(onClick = { c.summary = summarize(c.messages) }, enabled = c.idle) {
+                        Text("Итоги", color = muted, fontSize = 14.sp)
+                    }
+                }
                 Action(Symbol.Edit, "Новый разговор", click = c::reset)
             }
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -442,8 +451,8 @@ private fun Composer(c: Conversation) {
         }
         return
     }
-    if (c.idle && c.lastReply != null && c.draft.isBlank() && !c.call) {
-        Link(Symbol.Hint, "Не знаю, что ответить", true, c::hint)
+    if (c.idle && !c.call) {
+        Link(Symbol.Hint, if (c.lastReply == null) "Как сказать по-английски?" else "Подсказка", true, c::openHints)
     }
     Row(Modifier.fillMaxWidth().background(panel, RoundedCornerShape(30.dp)).padding(6.dp),
         verticalAlignment = Alignment.CenterVertically) {
@@ -507,6 +516,9 @@ private fun CallScreen(c: Conversation) {
             horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(clock(c.elapsed), fontWeight = FontWeight.Bold)
+                Box(Modifier.align(Alignment.CenterEnd)) {
+                    Action(Symbol.Hint, "Подсказка", enabled = c.idle || c.recording, click = c::openHints)
+                }
                 Box(Modifier.align(Alignment.CenterStart)) {
                     Action(Symbol.Mini, "Свернуть разговор") { c.mini = true }
                 }
@@ -549,4 +561,139 @@ private fun CallScreen(c: Conversation) {
             }
         }
     }
+}
+
+@Composable
+private fun HintDialog(c: Conversation) {
+    var word by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf(HintLevel.Word) }
+    AlertDialog(
+        onDismissRequest = c::closeHints, containerColor = panel,
+        titleContentColor = Color.White, textContentColor = muted,
+        title = { Text("Нужна подсказка?", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (c.call) Text("Микрофон на паузе")
+                if (c.lastReply != null) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        HintLevel.entries.forEach { level ->
+                            TextButton(enabled = c.idle, onClick = {
+                                selected = level
+                                c.hint(level, word)
+                            }, contentPadding = PaddingValues(4.dp)) {
+                                Text(level.label, color = if (selected == level) alienGreen else muted)
+                            }
+                        }
+                    }
+                }
+                if (selected == HintLevel.Word) {
+                    OutlinedTextField(word, { word = it.take(60) }, Modifier.fillMaxWidth(),
+                        singleLine = true, enabled = c.idle, label = { Text("Слово по-русски") },
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White, focusedBorderColor = alienGreen,
+                            focusedLabelColor = alienGreen, unfocusedLabelColor = muted, cursorColor = alienGreen))
+                    if (word.isNotBlank()) TextButton(onClick = { c.hint(HintLevel.Word, word) }, enabled = c.idle) {
+                        Text("Перевести", color = alienGreen)
+                    } else if (c.hintText.isEmpty() && c.idle) {
+                        Text("В режиме EN + RU можно спросить вслух «Как будет выставка?»")
+                    }
+                }
+                if (!c.idle) Text("Подбираю подсказку…")
+                c.error?.let { Text(it, color = mistakeRed) }
+                if (c.hintText.isNotEmpty()) Text(c.hintText, color = alienGreen, fontSize = 22.sp,
+                    lineHeight = 28.sp, fontWeight = FontWeight.Bold)
+            }
+        },
+        confirmButton = {
+            if (!c.call && c.hintText.isNotEmpty()) TextButton(onClick = c::insertHint) {
+                Text("Вставить", color = alienGreen)
+            }
+        },
+        dismissButton = { TextButton(onClick = c::closeHints) {
+            Text(if (c.call) "К разговору" else "Закрыть", color = muted)
+        } },
+    )
+}
+
+@Composable
+private fun SummaryDialog(summary: PracticeSummary, close: () -> Unit) {
+    var index by remember(summary) { mutableIntStateOf(-1) }
+    val card = summary.cards.getOrNull(index)
+    var input by remember(index) { mutableStateOf("") }
+    var revealed by remember(index) { mutableStateOf(false) }
+    var correct by remember(summary) { mutableIntStateOf(0) }
+    AlertDialog(
+        onDismissRequest = close, containerColor = panel, titleContentColor = Color.White, textContentColor = muted,
+        title = {
+            Text(when {
+                index < 0 -> "Итоги разговора"
+                card != null -> "Повторение · ${index + 1} из ${summary.cards.size}"
+                else -> "Практика завершена"
+            }, fontWeight = FontWeight.Bold)
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when {
+                    index < 0 -> {
+                        summary.duration?.let { Text("Время звонка · $it") }
+                        Text("Английских слов · ${summary.words}", color = alienGreen,
+                            fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text("Твоих реплик · ${summary.turns}")
+                        Text(if (summary.cards.isEmpty()) "В этом разговоре нет исправлений для повтора."
+                            else "Для повторения · ${summary.cards.size}")
+                        summary.cards.forEach {
+                            Text(buildAnnotatedString {
+                                pushStyle(SpanStyle(color = mistakeRed, textDecoration = TextDecoration.LineThrough))
+                                append(it.fix.original)
+                                pop()
+                                pushStyle(SpanStyle(color = alienGreen))
+                                append("  →  " + it.fix.corrected)
+                            })
+                        }
+                    }
+                    card != null -> {
+                        Text("Заполни пропуск в своей фразе")
+                        Text(card.prompt, color = Color.White, fontSize = 19.sp)
+                        if (!revealed) {
+                            OutlinedTextField(input, { input = it.take(200) }, Modifier.fillMaxWidth(),
+                                label = { Text("Твой вариант") },
+                                colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White,
+                                    unfocusedTextColor = Color.White, focusedBorderColor = alienGreen,
+                                    focusedLabelColor = alienGreen, unfocusedLabelColor = muted, cursorColor = alienGreen))
+                        } else {
+                            Text(if (card.accepts(input)) "Верно!" else "Вариант собеседника", color = muted)
+                            Text(card.fix.corrected, color = alienGreen, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                            Text(card.fix.explanation)
+                        }
+                    }
+                    else -> Text("Совпало с подсказкой · $correct из ${summary.cards.size}", color = alienGreen)
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                when {
+                    summary.cards.isEmpty() || index == summary.cards.size -> close()
+                    index < 0 || revealed -> index++
+                    else -> {
+                        if (card?.accepts(input) == true) correct++
+                        revealed = true
+                    }
+                }
+            }, colors = ButtonDefaults.buttonColors(containerColor = alienGreen, contentColor = canvas)) {
+                Text(when {
+                    summary.cards.isEmpty() || index == summary.cards.size -> "Готово"
+                    index < 0 -> "Закрепить"
+                    revealed -> "Дальше"
+                    input.isBlank() -> "Показать ответ"
+                    else -> "Проверить"
+                })
+            }
+        },
+        dismissButton = {
+            if (summary.cards.isNotEmpty() && index < summary.cards.size) {
+                TextButton(onClick = close) { Text("В чат", color = muted) }
+            }
+        },
+    )
 }

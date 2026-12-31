@@ -40,6 +40,13 @@ internal class Conversation(
     var speaker by mutableStateOf(true)
     var elapsed by mutableIntStateOf(0)
     var caption by mutableStateOf("")
+    var hintsOpen by mutableStateOf(false)
+        private set
+    var hintText by mutableStateOf("")
+        private set
+    var summary by mutableStateOf<PracticeSummary?>(null)
+    private var resumeMic = false
+    private var callStart = 0
     private var sendRecording = false
     private var operation: Job? = null
     private var timer: Job? = null
@@ -102,6 +109,8 @@ internal class Conversation(
 
     fun reset() {
         cancel()
+        summary = null
+        closeHints()
         messages.clear()
         translated = -1
         draft = ""
@@ -120,13 +129,43 @@ internal class Conversation(
         }
     }
 
-    fun hint() {
-        val message = messages.lastOrNull { it.answer != null } ?: return
-        val reply = message.answer?.reply ?: return
+    fun openHints() {
+        if (hintsOpen || (!idle && !recording)) return
+        resumeMic = call && !muted
+        if (resumeMic) toggleMic()
+        hintsOpen = true
+        error = null
+    }
+
+    fun closeHints() {
+        if (phase == Phase.Suggesting) cancel()
+        hintsOpen = false
+        hintText = ""
+        if (call && resumeMic) muted = false
+        resumeMic = false
+    }
+
+    fun insertHint() {
+        if (hintText.isBlank()) return
+        edit(listOf(draft.trimEnd(), hintText).filter(String::isNotEmpty).joinToString(" "))
+        closeHints()
+    }
+
+    fun hint(level: HintLevel, russian: String = "") {
+        if (!idle) return
+        openHints()
+        hintText = ""
         launch(Phase.Suggesting) {
-            val suggestion = message.suggestion ?: tutor.suggest(reply)
-            currentCoroutineContext().ensureActive()
-            draft = suggestion.take(500)
+            hintText = if (level == HintLevel.Word && russian.isNotBlank()) {
+                tutor.lookup(russian.trim().take(60)).also { currentCoroutineContext().ensureActive() }
+            } else {
+                val index = messages.indexOfLast { it.answer != null }
+                val message = messages.getOrNull(index) ?: return@launch
+                val suggestion = message.suggestion ?: tutor.suggest(requireNotNull(message.answer).reply)
+                currentCoroutineContext().ensureActive()
+                messages[index] = message.copy(suggestion = suggestion)
+                level.reveal(suggestion)
+            }
         }
     }
 
@@ -185,7 +224,14 @@ internal class Conversation(
                 if (!call && currentCoroutineContext().isActive) timer?.cancel()
             }
             currentCoroutineContext().ensureActive()
-            if (text.length > 500) {
+            val word = requestedWord(text)
+            if (word != null && sendRecording) {
+                phase = Phase.Suggesting
+                resumeMic = call && !muted
+                if (call) muted = true
+                hintsOpen = true
+                hintText = tutor.lookup(word).also { currentCoroutineContext().ensureActive() }
+            } else if (text.length > 500) {
                 draft = text.take(500)
                 error = "Фраза слишком длинная. Проверь текст перед отправкой."
                 if (call) muted = true
@@ -205,6 +251,7 @@ internal class Conversation(
         mini = false
         muted = false
         speaker = true
+        callStart = messages.size
         call = true
         startTimer()
     }
@@ -229,6 +276,8 @@ internal class Conversation(
         muted = false
         mini = false
         cancel()
+        closeHints()
+        summary = summarize(messages.drop(callStart), clock(elapsed))
         messages.add(Message(duration = clock(elapsed)))
     }
 }

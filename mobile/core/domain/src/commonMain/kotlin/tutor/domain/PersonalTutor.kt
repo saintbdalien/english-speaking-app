@@ -28,6 +28,7 @@ interface PersonalTutor {
     fun hasPendingPreparation(): Boolean = false
     suspend fun downloadProgress(): Float
     suspend fun translate(reply: String): String
+    suspend fun lookup(russian: String): String
     suspend fun suggest(reply: String): String
     suspend fun answer(user: String, history: List<PersonalTurn>): PersonalAnswer
 }

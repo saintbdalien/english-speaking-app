@@ -8,6 +8,8 @@ import tutor.domain.*
 @OptIn(ExperimentalCoroutinesApi::class)
 class ConversationTest {
     private class Device : PersonalSpeech, PersonalTutor {
+        var suggestions = 0
+        override suspend fun lookup(russian: String) = if (russian == "выставка") "exhibition" else error("unknown")
         var requests = 0
         var mixed = false
         var translations = 0
@@ -15,7 +17,10 @@ class ConversationTest {
         var recording = CompletableDeferred<String>()
         override suspend fun prepare() = true
         override suspend fun downloadProgress() = 1f
-        override suspend fun suggest(reply: String) = "I saw a comedy."
+        override suspend fun suggest(reply: String): String {
+            suggestions++
+            return "I saw a comedy."
+        }
         override suspend fun translate(reply: String): String {
             translations++
             return "Какой фильм?"
@@ -70,8 +75,9 @@ class ConversationTest {
         chat.toggleTranslation(0)
         chat.toggleTranslation(0)
         assertEquals(1, device.translations)
-        chat.hint()
+        chat.hint(HintLevel.Answer)
         runCurrent()
+        chat.insertHint()
         assertEquals("I saw a comedy.", chat.draft)
         assertEquals(1, device.requests)
     }
@@ -124,5 +130,66 @@ class ConversationTest {
         chat.hangup()
         chat.reset()
         assertTrue(chat.messages.isEmpty())
+    }
+
+    @Test fun graduatedHintsReuseOneAnswerAndRespectDraft() = runTest {
+        val device = Device()
+        val chat = Conversation(this, device, device)
+        chat.messages.add(Message(answer = PersonalAnswer("What did you watch?", emptyList())))
+        chat.edit("Yesterday")
+        chat.hint(HintLevel.Word)
+        runCurrent()
+        assertEquals("comedy", chat.hintText)
+        chat.hint(HintLevel.Start)
+        runCurrent()
+        assertEquals("I saw a", chat.hintText)
+        assertEquals(1, device.suggestions)
+        assertEquals("Yesterday", chat.draft)
+        chat.insertHint()
+        assertEquals("Yesterday I saw a", chat.draft)
+        assertEquals(0, device.requests)
+    }
+
+    @Test fun matchesOnlyExplicitRussianLookup() {
+        assertEquals("хлеб", requestedWord("Как сказать по-английски «хлеб»?"))
+        assertNull(requestedWord("I want to buy хлеб"))
+    }
+
+    @Test fun spokenLookupPausesCallWithoutSendingOrLosingDraft() = runTest {
+        val device = Device()
+        val chat = Conversation(this, device, device)
+        chat.edit("My draft")
+        chat.beginCall()
+        device.recording.complete("Yesterday I went to the... как будет выставка?")
+        chat.record()
+        runCurrent()
+        assertTrue(chat.hintsOpen)
+        assertTrue(chat.muted)
+        assertEquals("exhibition", chat.hintText)
+        assertEquals(0, device.requests)
+        chat.closeHints()
+        assertFalse(chat.muted)
+        chat.hangup()
+        assertEquals("My draft", chat.draft)
+        assertNull(chat.summary)
+    }
+
+    @Test fun summaryOnlyCountsCurrentCallAndUsesRealCorrections() = runTest {
+        val device = Device()
+        val chat = Conversation(this, device, device)
+        chat.messages.add(Message(user = "Earlier text"))
+        chat.beginCall()
+        val fix = PersonalCorrection("go", "went", "Прошедшее время")
+        chat.messages.add(Message("I go yesterday.", PersonalAnswer("Where?", listOf(fix))))
+        chat.messages.add(Message("I'm here, спасибо!"))
+        chat.hangup()
+        val summary = assertNotNull(chat.summary)
+        assertEquals(2, summary.turns)
+        assertEquals(5, summary.words)
+        assertEquals("I ___ yesterday.", summary.cards.single().prompt)
+        assertTrue(summary.cards.single().accepts(" Went! "))
+        assertFalse(summary.cards.single().accepts("go"))
+        chat.reset()
+        assertNull(chat.summary)
     }
 }
