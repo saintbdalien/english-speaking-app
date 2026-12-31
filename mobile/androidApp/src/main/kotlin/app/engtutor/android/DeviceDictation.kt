@@ -16,10 +16,12 @@ internal class DeviceDictation(private val context: Context) {
     private var unavailable = false
 
     private var stoppedAt = 0L
+    private var ended: CompletableDeferred<Unit>? = null
 
     fun finish() {
         if (active == null) return
         stoppedAt = android.os.SystemClock.elapsedRealtime()
+        ended?.complete(Unit)
         active?.stopListening()
     }
     fun cancel() = active?.cancel()
@@ -33,6 +35,9 @@ internal class DeviceDictation(private val context: Context) {
         active = engine
         stoppedAt = 0L
         val result = CompletableDeferred<String?>()
+        val end = CompletableDeferred<Unit>()
+        ended = end
+        result.invokeOnCompletion { end.complete(Unit) }
         var began = false
 
         fun best(data: Bundle?) = data?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -48,6 +53,7 @@ internal class DeviceDictation(private val context: Context) {
                     if (active !== engine || result.isCompleted) return
                     began = true
                     if (stoppedAt == 0L) stoppedAt = android.os.SystemClock.elapsedRealtime()
+                    end.complete(Unit)
                     transcribing()
                 }
                 override fun onPartialResults(data: Bundle?) {
@@ -80,13 +86,17 @@ internal class DeviceDictation(private val context: Context) {
                 unavailable = true
                 return null
             }
-            val text = withTimeoutOrNull(15_000L) { result.await() }
+            // Give the recognizer a chance to finalize a long utterance before releasing it.
+            withTimeoutOrNull(30_000L) { end.await() }
+            if (!result.isCompleted && stoppedAt == 0L) finish()
+            val text = withTimeoutOrNull(4_000L) { result.await() }
             if (!result.isCompleted) return ""
             if (!text.isNullOrBlank() && stoppedAt != 0L) {
                 android.util.Log.d("TutorLatency", "deviceFinalMs=${android.os.SystemClock.elapsedRealtime() - stoppedAt}")
             }
             return text
         } finally {
+            ended = null
             active = null
             engine.destroy()
         }

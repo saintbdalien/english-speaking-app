@@ -6,6 +6,22 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class PersonalTutorTest {
+    @Test fun optionalReviewIsStrictAndRequiresGroundedCorrections() {
+        assertEquals(emptyList(), parseReview("Hi", """{"corrections":["""))
+        assertEquals(emptyList(), parseReview("Hi", "<think>draft"))
+        val fixes = parseReview("I want хлеб", """{"corrections":[
+            {"original":"хлеб","corrected":"bread","explanation":"Хлеб по-английски — bread."},
+            {"original":"pizza","corrected":"cake","explanation":"Wrong context"}]}""")
+        assertEquals("bread", fixes.single().corrected)
+    }
+
+    @Test fun rejectsCorrectionsIntoRussianAndPunctuationOnlyChanges() {
+        val answer = parsePersonalAnswer("I'm fine today", """{"reply":"Good!","corrections":[
+            {"original":"I'm fine","corrected":"Я в порядке","explanation":"Translation"},
+            {"original":"today","corrected":"today.","explanation":"Full stop"}]}""")
+        assertEquals(emptyList(), answer.corrections)
+    }
+
     @Test fun recognizesEndOnlyAfterSpeechAndSustainedSilence() {
         val pause = SpeechPause()
         repeat(30) { assertEquals(false, pause.update(0, 100)) }

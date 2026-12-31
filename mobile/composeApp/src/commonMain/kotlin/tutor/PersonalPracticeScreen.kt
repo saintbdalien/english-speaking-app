@@ -333,7 +333,7 @@ private fun Chat(c: Conversation) {
         scroll.animateScrollTo(scroll.maxValue)
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Column(Modifier.safeDrawingPadding().imePadding().widthIn(max = 600.dp).fillMaxSize()
+        Column(Modifier.safeDrawingPadding().widthIn(max = 600.dp).fillMaxSize()
             .padding(horizontal = 14.dp, vertical = 10.dp)) {
             if (c.call) CallBar(c) else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 AlienMark(Modifier.size(42.dp))

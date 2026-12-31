@@ -48,6 +48,7 @@ internal class Conversation(
     private var resumeMic = false
     private var callStart = 0
     private var sendRecording = false
+    private var reviewJob: Job? = null
     private var operation: Job? = null
     private var timer: Job? = null
     val idle get() = phase == Phase.Idle
@@ -83,7 +84,7 @@ internal class Conversation(
             } catch (_: Exception) {
                 ensureActive()
                 error = when (phase) {
-                    Phase.Listening, Phase.Transcribing -> "Не удалось распознать речь. Проверь доступ к микрофону и попробуй ещё раз."
+                    Phase.Listening, Phase.Transcribing -> "Не расслышал фразу. Попробуй сказать ещё раз."
                     Phase.Translating -> "Не удалось перевести. Попробуй ещё раз."
                     Phase.Suggesting -> "Не удалось подобрать ответ."
                     Phase.Speaking -> "Проверь английский голос в настройках синтеза речи Android."
@@ -109,6 +110,7 @@ internal class Conversation(
 
     fun reset() {
         cancel()
+        reviewJob?.cancel()
         summary = null
         closeHints()
         messages.clear()
@@ -124,7 +126,7 @@ internal class Conversation(
         else launch(Phase.Translating) {
             val result = tutor.translate(requireNotNull(message.answer).reply)
             currentCoroutineContext().ensureActive()
-            messages[index] = message.copy(translation = result)
+            messages[index] = messages[index].copy(translation = result)
             translated = index
         }
     }
@@ -163,7 +165,7 @@ internal class Conversation(
                 val message = messages.getOrNull(index) ?: return@launch
                 val suggestion = message.suggestion ?: tutor.suggest(requireNotNull(message.answer).reply)
                 currentCoroutineContext().ensureActive()
-                messages[index] = message.copy(suggestion = suggestion)
+                messages[index] = messages[index].copy(suggestion = suggestion)
                 level.reveal(suggestion)
             }
         }
@@ -183,6 +185,7 @@ internal class Conversation(
     private suspend fun respond(text: String) {
         phase = Phase.Thinking
         caption = text
+        reviewJob?.cancel()
         val history = messages.mapNotNull { m -> m.answer?.let { PersonalTurn(m.user, it.reply) } }.takeLast(3)
         val index = messages.size
         messages.add(Message(user = text))
@@ -197,6 +200,20 @@ internal class Conversation(
         currentCoroutineContext().ensureActive()
         messages[index] = Message(text, answer)
         caption = answer.reply
+        // Feedback is optional and must never hold the microphone or block playback.
+        reviewJob = scope.launch {
+            val fixes = try {
+                tutor.review(text)
+            } catch (failure: Exception) {
+                ensureActive()
+                return@launch
+            }
+            ensureActive()
+            if (fixes.isNotEmpty()) {
+                val current = messages[index]
+                messages[index] = current.copy(answer = answer.copy(corrections = fixes))
+            }
+        }
         if (!call || speaker) play(index)
     }
 
@@ -215,11 +232,28 @@ internal class Conversation(
         if (!call || speaker) caption = ""
         if (!call) startTimer()
         launch(Phase.Listening) {
+            var partial = ""
             val text = try {
-                speech.recognizeEnglish(call, mixedLanguage, { if (recording) caption = it }) {
+                speech.recognizeEnglish(call, mixedLanguage, {
+                    if (it.isNotBlank()) partial = it
+                    if (recording) caption = it
+                }) {
                     phase = Phase.Transcribing
                     if (!call) timer?.cancel()
+                }.also { check(it.isNotBlank()) }
+            } catch (failure: Exception) {
+                currentCoroutineContext().ensureActive()
+                if (call) muted = true
+                error = when {
+                    failure is MicrophoneDenied -> "Разреши доступ к микрофону в настройках приложения."
+                    partial.isNotBlank() -> {
+                        draft = listOf(draft.trimEnd(), partial).filter(String::isNotEmpty).joinToString(" ").take(500)
+                        if (call) mini = true
+                        "Фраза могла оборваться. Проверь текст и нажми «Отправить»."
+                    }
+                    else -> "Не расслышал фразу. Попробуй ещё раз."
                 }
+                return@launch
             } finally {
                 if (!call && currentCoroutineContext().isActive) timer?.cancel()
             }

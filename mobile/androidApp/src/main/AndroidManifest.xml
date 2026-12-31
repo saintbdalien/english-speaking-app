@@ -7,7 +7,7 @@
     </queries>
     <application android:allowBackup="false" android:label="English Speaking" android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher" android:theme="@style/Theme.EnglishSpeaking">
-        <activity android:name=".MainActivity" android:exported="true">
+        <activity android:name=".MainActivity" android:windowSoftInputMode="adjustResize" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

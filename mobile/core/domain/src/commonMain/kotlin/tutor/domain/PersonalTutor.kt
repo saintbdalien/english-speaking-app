@@ -30,8 +30,11 @@ interface PersonalTutor {
     suspend fun translate(reply: String): String
     suspend fun lookup(russian: String): String
     suspend fun suggest(reply: String): String
+    suspend fun review(user: String): List<PersonalCorrection>
     suspend fun answer(user: String, history: List<PersonalTurn>): PersonalAnswer
 }
+
+class MicrophoneDenied : Exception()
 
 interface PersonalSpeech {
     suspend fun recognizeEnglish(autoFinish: Boolean, mixedLanguage: Boolean, onPreview: (String) -> Unit, onTranscribing: () -> Unit): String
@@ -57,6 +60,9 @@ class SpeechPause {
     }
 }
 
+private val cyrillic = Regex("[А-Яа-яЁё]")
+private fun spokenForm(text: String) = text.lowercase().filter(Char::isLetterOrDigit)
+
 private val reasoning = Regex("""<\s*/?\s*think\b|thinking\s+process\s*:""", RegexOption.IGNORE_CASE)
 
 /** Discard drafts before looking for JSON, since they may contain example answers. */
@@ -77,6 +83,17 @@ fun parsePersonalAnswer(user: String, output: String, allowPlain: Boolean = true
     }
     val reply = body.string("reply").take(800).trim()
     require(reply.isNotEmpty())
+    return PersonalAnswer(reply, parseCorrections(user, body))
+}
+
+fun parseReview(user: String, output: String): List<PersonalCorrection> {
+    val json = output.trim().removePrefix("```json").removeSuffix("```").trim()
+    if (reasoning.containsMatchIn(json)) return emptyList()
+    val body = runCatching { Json.parseToJsonElement(json) as? JsonObject }.getOrNull() ?: return emptyList()
+    return parseCorrections(user, body)
+}
+
+private fun parseCorrections(user: String, body: JsonObject): List<PersonalCorrection> {
     val candidates = (body["corrections"] as? JsonArray)?.mapNotNull { it as? JsonObject }
         ?: listOf(body) // Older local models may still return the single-correction shape.
     val used = mutableListOf<IntRange>()
@@ -86,13 +103,13 @@ fun parsePersonalAnswer(user: String, output: String, allowPlain: Boolean = true
         val explanation = candidate.string("explanation").trim()
         val range = findCorrectionRange(user, original)
         if (range == null || corrected.isEmpty() || explanation.isEmpty() ||
-            original.equals(corrected, ignoreCase = true) || used.any { range.first <= it.last && it.first <= range.last }
+            cyrillic.containsMatchIn(corrected) || spokenForm(original) == spokenForm(corrected) || used.any { range.first <= it.last && it.first <= range.last }
         ) null else {
             used += range
             PersonalCorrection(original.take(200), corrected.take(200), explanation.take(400))
         }
     }
-    return PersonalAnswer(reply, corrections)
+    return corrections
 }
 
 private fun JsonObject.string(key: String) = (this[key] as? JsonPrimitive)

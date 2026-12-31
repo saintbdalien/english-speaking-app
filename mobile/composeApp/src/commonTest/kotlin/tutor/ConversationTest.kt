@@ -10,6 +10,8 @@ class ConversationTest {
     private class Device : PersonalSpeech, PersonalTutor {
         var suggestions = 0
         override suspend fun lookup(russian: String) = if (russian == "выставка") "exhibition" else error("unknown")
+        var review: CompletableDeferred<List<PersonalCorrection>>? = null
+        override suspend fun review(user: String) = review?.await().orEmpty()
         var requests = 0
         var mixed = false
         var translations = 0
@@ -191,5 +193,61 @@ class ConversationTest {
         assertFalse(summary.cards.single().accepts("go"))
         chat.reset()
         assertNull(chat.summary)
+    }
+
+    @Test fun failedFinalRecognitionPreservesPartialForReviewOnly() = runTest {
+        val device = Device()
+        val chat = Conversation(this, device, device)
+        chat.beginCall()
+        device.recording.completeExceptionally(IllegalStateException("timeout"))
+        chat.record()
+        runCurrent()
+        assertTrue(chat.muted && chat.mini)
+        assertEquals("I saw", chat.draft)
+        assertFalse(chat.error.orEmpty().contains("доступ"))
+        assertEquals(0, device.requests)
+        chat.hangup()
+    }
+
+    @Test fun permissionFailureDoesNotRecoverOldSpeech() = runTest {
+        val device = Device()
+        val chat = Conversation(this, device, device)
+        device.recording.completeExceptionally(MicrophoneDenied())
+        chat.record()
+        runCurrent()
+        assertTrue(chat.error.orEmpty().contains("доступ"))
+        assertEquals("", chat.draft)
+        assertEquals(0, device.requests)
+    }
+
+    @Test fun feedbackDoesNotDelaySpeechOrLeakIntoNewConversation() = runTest {
+        val device = Device()
+        val pending = CompletableDeferred<List<PersonalCorrection>>()
+        device.review = pending
+        val chat = Conversation(this, device, device)
+        chat.edit("I go yesterday")
+        chat.send()
+        runCurrent()
+        assertEquals(1, device.speaks)
+        chat.reset()
+        chat.edit("Another question")
+        device.review = null
+        chat.send()
+        pending.complete(listOf(PersonalCorrection("go", "went", "Past")))
+        advanceUntilIdle()
+        assertTrue(chat.messages.single().answer!!.corrections.isEmpty())
+    }
+
+    @Test fun optionalReviewMayFailWithoutDiscardingTheAnswer() = runTest {
+        val device = Device()
+        device.review = CompletableDeferred<List<PersonalCorrection>>().apply {
+            completeExceptionally(IllegalArgumentException())
+        }
+        val chat = Conversation(this, device, device)
+        chat.edit("Hello")
+        chat.send()
+        advanceUntilIdle()
+        assertEquals("Which movie?", chat.lastReply)
+        assertNull(chat.error)
     }
 }

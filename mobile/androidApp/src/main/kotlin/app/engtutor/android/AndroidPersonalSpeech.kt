@@ -70,7 +70,7 @@ internal class AndroidPersonalSpeech(
                 permission.launch(Manifest.permission.RECORD_AUDIO)
                 continuation.invokeOnCancellation { permissionWaiter = null }
             }
-            if (!granted) error("Microphone permission denied")
+            if (!granted) throw tutor.domain.MicrophoneDenied()
         }
         check(!stopRequested) { "Recording stopped" }
         check(activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
