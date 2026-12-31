@@ -407,4 +407,11 @@ class ConversationTest {
         assertNotNull(chat.error)
         assertTrue(chat.hintsOpen)
     }
+
+    @Test fun wholePhraseReviewStillShowsWhatToCorrect() {
+        val fix = PersonalCorrection("She go", "She goes", "После she добавляем -s.")
+        val card = summarize(listOf(Message("She go", corrections = listOf(fix))))!!.cards.single()
+        assertTrue(card.prompt.contains("She go"))
+        assertTrue(card.accepts("She goes"))
+    }
 }

@@ -45,7 +45,8 @@ internal fun summarize(messages: List<Message>, duration: String? = null): Pract
     val cards = turns.flatMap { m ->
         m.corrections.mapNotNull { fix ->
             val range = findCorrectionRange(m.user, fix.original) ?: return@mapNotNull null
-            ReviewCard(m.user.replaceRange(range, "___"), fix)
+            val gap = m.user.replaceRange(range, "___")
+            ReviewCard(if (gap.any(Char::isLetterOrDigit)) gap else "Исправь «${m.user}» → ___", fix)
         }
     }.distinctBy { it.fix.original.lowercase() to it.fix.corrected.lowercase() }
     return PracticeSummary(duration, turns.size, turns.sumOf { english.findAll(it.user).count() }, cards)

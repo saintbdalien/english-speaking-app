@@ -6,6 +6,20 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class PersonalTutorTest {
+    @Test fun narrowsSentenceReviewToActualChangedWord() {
+        val fix = parseReview("Yesterday I go to the cinema", """{"corrections":[{
+            "original":"Yesterday I go to the cinema","corrected":"Yesterday I went to the cinema.",
+            "explanation":"Past tense"}]}""").single()
+        assertEquals("go", fix.original)
+        assertEquals("went", fix.corrected)
+    }
+
+    @Test fun narrowingDoesNotMoveCorrectionToEarlierOccurrence() {
+        val fix = parseReview("I go often but yesterday I go", """{"corrections":[{
+            "original":"yesterday I go","corrected":"yesterday I went","explanation":"Past"}]}""").single()
+        assertEquals("yesterday I go", fix.original)
+    }
+
     @Test fun doesNotSpeakFabricatedDialogueAfterAnswer() {
         assertEquals("Hello!", parsePersonalAnswer("Hi", "Hello!\nLearner: Hi again").reply)
         assertEquals("Hello!", parsePersonalAnswer("Hi", "Hello!\n  User: Hi again").reply)

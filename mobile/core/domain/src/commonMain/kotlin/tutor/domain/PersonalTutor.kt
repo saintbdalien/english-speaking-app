@@ -93,7 +93,28 @@ fun parseReview(user: String, output: String): List<PersonalCorrection> {
     val json = output.trim().removePrefix("```json").removeSuffix("```").trim()
     if (reasoning.containsMatchIn(json)) return emptyList()
     val body = runCatching { Json.parseToJsonElement(json) as? JsonObject }.getOrNull() ?: return emptyList()
-    return parseCorrections(user, body)
+    return parseCorrections(user, body).map { it.narrowed(user) }
+}
+
+// Some models quote the whole sentence even for a single verb change.
+private val reviewWord = Regex("""[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*""")
+
+private fun PersonalCorrection.narrowed(user: String): PersonalCorrection {
+    val before = reviewWord.findAll(original).toList()
+    val after = reviewWord.findAll(corrected).toList()
+    var start = 0
+    var left = before.lastIndex
+    var right = after.lastIndex
+    if (left < 0 || right < 0) return this
+    while (start < minOf(left, right) && before[start].value.equals(after[start].value, true)) start++
+    while (start < minOf(left, right) && before[left].value.equals(after[right].value, true)) {
+        left--
+        right--
+    }
+    val fragment = original.substring(before[start].range.first..before[left].range.last)
+    val offset = findCorrectionRange(user, original)?.first ?: return this
+    if (findCorrectionRange(user, fragment)?.first != offset + before[start].range.first) return this
+    return copy(original = fragment, corrected = corrected.substring(after[start].range.first..after[right].range.last))
 }
 
 private fun parseCorrections(user: String, body: JsonObject): List<PersonalCorrection> {
