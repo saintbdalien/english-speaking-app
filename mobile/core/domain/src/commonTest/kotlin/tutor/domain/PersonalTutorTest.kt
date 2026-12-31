@@ -2,9 +2,28 @@ package tutor.domain
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class PersonalTutorTest {
+    @Test fun onlyUsesFinalAnswerAfterReasoning() {
+        val answer = parsePersonalAnswer("Hi", """<think>{"reply":"draft"}</think>
+            {"reply":"Hi! How are you?"}""")
+        assertEquals("Hi! How are you?", answer.reply)
+    }
+
+    @Test fun neverReturnsAnUnfinishedDraftForPlayback() {
+        for (output in listOf(
+            """<think>Thinking Process: {"reply":"draft"}""",
+            """<think>draft</think>""",
+            """{"reply":"truncated""",
+            """{"reply":"<think>draft"}""",
+            "Thinking Process: analyze the request",
+        )) {
+            assertFailsWith<IllegalArgumentException> { parsePersonalAnswer("Hi", output) }
+        }
+    }
+
     @Test fun locatesWholeMistakeForHighlighting() {
         assertEquals(10..13, findCorrectionRange("Yesterday I go to work.", "I go"))
         assertEquals(10..13, findCorrectionRange("I worked, I go home.", "I go"))
@@ -28,6 +47,9 @@ class PersonalTutorTest {
     }
 
     @Test fun keepsPlainReplyWhenJsonFails() {
+        assertFailsWith<IllegalArgumentException> {
+            parsePersonalAnswer("Hello", "1. Analyze the request", allowPlain = false)
+        }
         val answer = parsePersonalAnswer("Hello", "Hello! How are you?")
         assertEquals("Hello! How are you?", answer.reply)
         assertNull(answer.correction)

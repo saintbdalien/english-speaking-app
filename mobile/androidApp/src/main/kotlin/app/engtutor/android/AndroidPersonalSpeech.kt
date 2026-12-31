@@ -16,10 +16,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import tutor.domain.PersonalSpeech
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.Continuation
 import kotlin.coroutines.coroutineContext
@@ -118,25 +120,34 @@ internal class AndroidPersonalSpeech(
     }
 
     override suspend fun speakEnglish(text: String): Boolean {
-        if (!ttsReady.await()) return false
-        val voice = tts.voices?.firstOrNull {
-            it.locale.language == Locale.ENGLISH.language && !it.isNetworkConnectionRequired
-        } ?: return false
-        if (tts.setVoice(voice) != TextToSpeech.SUCCESS) return false
+        if (withTimeoutOrNull(5000L) { ttsReady.await() } != true) return false
+        val preferred = tts.voice?.name
+        val voices = tts.voices.orEmpty().filter {
+            it.locale.language == Locale.ENGLISH.language && !it.isNetworkConnectionRequired &&
+                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty()
+        }.sortedWith(compareBy({ it.name != preferred }, { it.locale != Locale.US }))
+        return withTimeoutOrNull(90000L) {
+            voices.any { voice -> tts.setVoice(voice) == TextToSpeech.SUCCESS && play(text) }
+        } ?: false
+    }
+
+    private suspend fun play(text: String): Boolean {
+        val id = UUID.randomUUID().toString()
         return suspendCancellableCoroutine { continuation ->
             val finished = AtomicBoolean(false)
-            fun complete(success: Boolean) {
+            fun complete(utteranceId: String?, success: Boolean) {
+                if (utteranceId != id) return
                 if (finished.compareAndSet(false, true) && continuation.isActive) continuation.resume(success)
             }
             tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) = Unit
-                override fun onDone(utteranceId: String?) = complete(true)
+                override fun onDone(utteranceId: String?) = complete(utteranceId, true)
                 @Deprecated("Android callback")
-                override fun onError(utteranceId: String?) = complete(false)
-                override fun onError(utteranceId: String?, errorCode: Int) = complete(false)
-                override fun onStop(utteranceId: String?, interrupted: Boolean) = complete(false)
+                override fun onError(utteranceId: String?) = complete(utteranceId, false)
+                override fun onError(utteranceId: String?, errorCode: Int) = complete(utteranceId, false)
+                override fun onStop(utteranceId: String?, interrupted: Boolean) = complete(utteranceId, false)
             })
-            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "offline-answer") != TextToSpeech.SUCCESS) complete(false)
+            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) != TextToSpeech.SUCCESS) complete(id, false)
             continuation.invokeOnCancellation { tts.stop() }
         }
     }

@@ -37,17 +37,21 @@ interface PersonalSpeech {
     fun stop()
 }
 
-/** Treat model output as untrusted. Invalid corrections must not reach cards or UI. */
-fun parsePersonalAnswer(user: String, output: String): PersonalAnswer {
-    val start = output.indexOf('{')
-    val end = output.lastIndexOf('}')
+private val reasoning = Regex("""<\s*/?\s*think\b|thinking\s+process\s*:""", RegexOption.IGNORE_CASE)
+
+/** Discard drafts before looking for JSON, since they may contain example answers. */
+fun parsePersonalAnswer(user: String, output: String, allowPlain: Boolean = true): PersonalAnswer {
+    val closing = output.lastIndexOf("</think>", ignoreCase = true)
+    val final = (if (closing < 0) output else output.substring(closing + 8)).trim()
+    require(final.isNotEmpty() && !reasoning.containsMatchIn(final))
+    val start = final.indexOf('{')
+    val end = final.lastIndexOf('}')
     val body = if (start >= 0 && end > start) {
-        runCatching { Json.parseToJsonElement(output.substring(start, end + 1)) as? JsonObject }.getOrNull()
+        runCatching { Json.parseToJsonElement(final.substring(start, end + 1)) as? JsonObject }.getOrNull()
     } else null
     if (body == null) {
-        val plain = output.trim().take(800)
-        require(plain.isNotEmpty())
-        return PersonalAnswer(plain, emptyList())
+        require(allowPlain && start < 0 && end < 0 && !final.startsWith("```"))
+        return PersonalAnswer(final.take(800), emptyList())
     }
     val reply = body.string("reply").take(800).trim()
     require(reply.isNotEmpty())
@@ -69,7 +73,8 @@ fun parsePersonalAnswer(user: String, output: String): PersonalAnswer {
     return PersonalAnswer(reply, corrections)
 }
 
-private fun JsonObject.string(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
+private fun JsonObject.string(key: String) = (this[key] as? JsonPrimitive)
+    ?.takeIf { it.isString }?.contentOrNull?.takeUnless(reasoning::containsMatchIn).orEmpty()
 
 /** Range of a grounded mistake, inclusive, for displaying the learner's own text. */
 fun findCorrectionRange(text: String, fragment: String): IntRange? {

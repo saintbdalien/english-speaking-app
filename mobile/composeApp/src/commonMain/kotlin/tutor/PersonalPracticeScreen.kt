@@ -132,8 +132,15 @@ internal fun PersonalPracticeScreen(tutor: PersonalTutor, speech: PersonalSpeech
                 if (version != conversationVersion) return@launch
                 exchanges = exchanges.map { if (it.id == id) it.copy(answer = answer) else it }
                 phase = VoicePhase.Speaking
-                if (!speech.speakEnglish(answer.reply) && version == conversationVersion) {
-                    error = "Ответ готов, но локальный английский голос недоступен."
+                val spoken = try {
+                    speech.speakEnglish(answer.reply)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    false
+                }
+                if (!spoken && version == conversationVersion) {
+                    error = "Не удалось озвучить ответ. Проверь английский голос в настройках синтеза речи Android."
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
