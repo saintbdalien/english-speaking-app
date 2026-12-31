@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -269,34 +270,53 @@ private fun Header(font: FontFamily) {
 
 @Composable
 private fun AlienMark(modifier: Modifier = Modifier) {
-    Canvas(modifier.shadow(6.dp, RoundedCornerShape(24),
-        ambientColor = Color.Black.copy(alpha = 0.28f))) {
-        val w = size.width
-        val h = size.height
-        val lime = alienGreen
-        val dark = Color(0xFF0B251B)
-        val cream = Color(0xFFF9FFE9)
-        drawRoundRect(lime, cornerRadius = CornerRadius(w * 0.24f))
+    Canvas(modifier) {
+        val markScale = size.width / 512f
+        withTransform({ scale(markScale, size.height / 512f, pivot = Offset.Zero) }) {
+        val eye = Color(0xFF140A3D)
         val bubble = Path().apply {
-            moveTo(w * 0.36f, h * 0.24f)
-            cubicTo(w * 0.48f, h * 0.20f, w * 0.69f, h * 0.21f, w * 0.76f, h * 0.27f)
-            cubicTo(w * 0.84f, h * 0.33f, w * 0.85f, h * 0.43f, w * 0.84f, h * 0.54f)
-            cubicTo(w * 0.83f, h * 0.68f, w * 0.74f, h * 0.75f, w * 0.62f, h * 0.76f)
-            lineTo(w * 0.42f, h * 0.76f)
-            cubicTo(w * 0.36f, h * 0.80f, w * 0.30f, h * 0.85f, w * 0.23f, h * 0.86f)
-            cubicTo(w * 0.27f, h * 0.80f, w * 0.28f, h * 0.75f, w * 0.26f, h * 0.69f)
-            cubicTo(w * 0.18f, h * 0.62f, w * 0.16f, h * 0.50f, w * 0.18f, h * 0.39f)
-            cubicTo(w * 0.20f, h * 0.30f, w * 0.27f, h * 0.25f, w * 0.36f, h * 0.24f)
+            moveTo(256f, 72f)
+            cubicTo(376f, 72f, 454f, 142f, 454f, 236f)
+            cubicTo(454f, 334f, 362f, 394f, 276f, 408f)
+            cubicTo(236f, 415f, 196f, 440f, 116f, 458f)
+            cubicTo(142f, 432f, 154f, 410f, 154f, 388f)
+            cubicTo(96f, 356f, 58f, 302f, 58f, 236f)
+            cubicTo(58f, 142f, 136f, 72f, 256f, 72f)
             close()
         }
-        drawPath(bubble, dark)
-        drawOval(cream, topLeft = Offset(w * 0.32f, h * 0.40f), size = Size(w * 0.13f, h * 0.17f))
-        drawOval(cream, topLeft = Offset(w * 0.57f, h * 0.37f), size = Size(w * 0.13f, h * 0.17f))
-        drawOval(dark, topLeft = Offset(w * 0.38f, h * 0.44f), size = Size(w * 0.06f, h * 0.09f))
-        drawOval(dark, topLeft = Offset(w * 0.61f, h * 0.41f), size = Size(w * 0.06f, h * 0.09f))
-        drawOval(cream, topLeft = Offset(w * 0.45f, h * 0.57f), size = Size(w * 0.16f, h * 0.14f))
-        drawOval(dark, topLeft = Offset(w * 0.47f, h * 0.58f), size = Size(w * 0.12f, h * 0.10f))
-        drawOval(lime, topLeft = Offset(w * 0.50f, h * 0.64f), size = Size(w * 0.06f, h * 0.03f))
+        drawRoundRect(Brush.radialGradient(listOf(Color(0xFF7457FF), Color(0xFF2A119E)),
+            center = Offset(256f, 205f), radius = 384f),
+            size = Size(512f, 512f), cornerRadius = CornerRadius(116f))
+        withTransform({ translate(top = 16f) }) { drawPath(bubble, Color(0xFF14055C).copy(alpha = 0.45f)) }
+        drawPath(bubble, Brush.radialGradient(colorStops = arrayOf(
+            0f to Color(0xFFEDFF9E), 0.55f to Color(0xFFC8FF5E), 1f to Color(0xFF79D62E)),
+            center = Offset(195f, 143f), radius = 410f))
+        withTransform({ rotate(-16f, pivot = Offset(172f, 228f)) }) {
+            drawOval(eye, topLeft = Offset(117f, 156f), size = Size(110f, 144f))
+            drawCircle(Color.White, radius = 21f, center = Offset(190f, 200f))
+            drawCircle(Color.White, radius = 9f, center = Offset(156f, 262f))
+        }
+        withTransform({ rotate(16f, pivot = Offset(340f, 228f)) }) {
+            drawOval(eye, topLeft = Offset(285f, 156f), size = Size(110f, 144f))
+            drawCircle(Color.White, radius = 21f, center = Offset(354f, 200f))
+            drawCircle(Color.White, radius = 9f, center = Offset(320f, 262f))
+        }
+        val mouth = Path().apply {
+            moveTo(208f, 312f)
+            cubicTo(236f, 320f, 276f, 320f, 304f, 312f)
+            cubicTo(304f, 354f, 284f, 378f, 256f, 378f)
+            cubicTo(228f, 378f, 208f, 354f, 208f, 312f)
+            close()
+        }
+        val tongue = Path().apply {
+            moveTo(228f, 366f)
+            cubicTo(236f, 344f, 276f, 344f, 284f, 366f)
+            cubicTo(268f, 381f, 244f, 381f, 228f, 366f)
+            close()
+        }
+        drawPath(mouth, eye)
+        drawPath(tongue, Color(0xFFFF6B7A))
+        }
     }
 }
 
@@ -312,8 +332,8 @@ private fun WelcomeScene(
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(214.dp), contentAlignment = Alignment.Center) {
-            AlienMark(Modifier.size(184.dp).shadow(22.dp, RoundedCornerShape(38.dp),
-                ambientColor = Color.Black.copy(alpha = 0.32f)))
+            AlienMark(Modifier.size(184.dp).shadow(22.dp, RoundedCornerShape(42.dp),
+                ambientColor = Color(0xFF7457FF).copy(alpha = 0.25f)))
         }
         Text("Говори свободно.", color = ink, fontFamily = font, fontWeight = FontWeight.ExtraBold,
             style = MaterialTheme.typography.headlineMedium)
