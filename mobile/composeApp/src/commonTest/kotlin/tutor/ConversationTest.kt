@@ -22,6 +22,7 @@ class ConversationTest {
         var requests = 0
         var mixed = false
         var translations = 0
+        var translationGate: CompletableDeferred<Unit>? = null
         var speaks = 0
         var recording = CompletableDeferred<String>()
         override suspend fun prepare() = true
@@ -32,6 +33,7 @@ class ConversationTest {
         }
         override suspend fun translate(reply: String): String {
             translations++
+            translationGate?.await()
             return "Какой фильм?"
         }
         override suspend fun answer(user: String, history: List<PersonalTurn>): PersonalAnswer {
@@ -428,5 +430,22 @@ class ConversationTest {
         assertNotNull(chat.error)
         chat.closeHints()
         assertNull(chat.error)
+    }
+
+    @Test fun draftDoesNotHideStopDuringTranslation() = runTest {
+        val device = Device()
+        val chat = Conversation(this, device, device)
+        chat.messages.add(Message(answer = PersonalAnswer("Which movie?", emptyList())))
+        chat.edit("My draft")
+        device.translationGate = CompletableDeferred()
+        chat.toggleTranslation(0)
+        runCurrent()
+        assertTrue(chat.showStop)
+        chat.cancel()
+        device.translationGate!!.complete(Unit)
+        advanceUntilIdle()
+        assertFalse(chat.showStop)
+        assertEquals("My draft", chat.draft)
+        assertNull(chat.messages.single().translation)
     }
 }

@@ -496,12 +496,13 @@ private fun Composer(c: Conversation) {
                     field()
                 }
             })
-        if (c.draft.isNotBlank()) Action(Symbol.Send, "Отправить", alienGreen, enabled = c.idle, click = c::send)
+        if (c.showStop) Action(Symbol.End, "Остановить", raised, click = c::cancel)
+        else if (c.draft.isNotBlank()) Action(Symbol.Send, "Отправить", alienGreen, enabled = c.idle, click = c::send)
         else if (c.call) Action(Symbol.Wave, "Развернуть разговор", alienGreen) { c.mini = false }
         else if (c.idle) {
             Action(Symbol.Mic, "Надиктовать сообщение") { focus.clearFocus(); c.record() }
             Action(Symbol.Wave, "Начать голосовой разговор", alienGreen) { focus.clearFocus(); c.beginCall() }
-        } else Action(Symbol.End, "Остановить", raised, click = c::cancel)
+        }
     }
 }
 

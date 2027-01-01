@@ -64,6 +64,7 @@ internal class Conversation(
     private var operation: Job? = null
     private var timer: Job? = null
     val idle get() = phase == Phase.Idle
+    val showStop get() = !call && !idle && !recording
     val recording get() = phase == Phase.Listening
     val lastReply get() = messages.lastOrNull { it.answer != null }?.answer?.reply
 
