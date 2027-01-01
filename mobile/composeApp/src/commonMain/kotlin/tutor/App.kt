@@ -20,6 +20,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import org.jetbrains.compose.resources.stringResource
 import tutor.domain.PracticeProgressRepository
+import tutor.domain.PersonalTutor
+import tutor.domain.PersonalSpeech
 import tutor.strings.*
 import tutor.ui.PageHeading
 import tutor.ui.PrimaryAction
@@ -28,8 +30,11 @@ import tutor.ui.SupportingText
 import tutor.ui.TutorTheme
 
 @Composable
-fun App() {
-    TutorTheme { PracticeShell() }
+fun App(personalTutor: PersonalTutor? = null, personalSpeech: PersonalSpeech? = null, foreground: Boolean = true,
+    initialCorrections: Boolean = true, onCorrectionsChanged: (Boolean) -> Unit = {}) {
+    if (personalTutor != null && personalSpeech != null) {
+        TutorTheme { PersonalPracticeScreen(personalTutor, personalSpeech, foreground, initialCorrections, onCorrectionsChanged) }
+    } else TutorTheme { PracticeShell() }
 }
 
 @OptIn(ExperimentalComposeUiApi::class)

@@ -206,5 +206,13 @@
     "target_version": "1.0.0",
     "title": "Публичный 1.0 release",
     "status": "todo"
+  },
+  {
+    "id": "T024",
+    "owner": "mobile-ui",
+    "depends_on": ["T009", "T011", "T012"],
+    "target_version": "0.2.0-alpha.1",
+    "title": "Универсальная Android-сборка с локальными Qwen и Whisper",
+    "status": "in_progress"
   }
 ]
