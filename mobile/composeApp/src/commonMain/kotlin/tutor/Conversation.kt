@@ -174,10 +174,16 @@ internal class Conversation(
         error = null
     }
 
+    fun clearHint() {
+        hintText = ""
+        error = null
+    }
+
     fun closeHints() {
+        if (!hintsOpen) return
+        clearHint()
         if (phase == Phase.Suggesting) cancel()
         hintsOpen = false
-        hintText = ""
         if (call && resumeMic) muted = false
         resumeMic = false
     }

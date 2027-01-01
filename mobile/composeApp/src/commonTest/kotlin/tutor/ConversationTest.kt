@@ -414,4 +414,19 @@ class ConversationTest {
         assertTrue(card.prompt.contains("She go"))
         assertTrue(card.accepts("She goes"))
     }
+
+    @Test fun changingLookupClearsOldTranslationAndClosingClearsError() = runTest {
+        val device = Device()
+        val chat = Conversation(this, device, device)
+        chat.hint(HintLevel.Word, "выставка")
+        runCurrent()
+        assertEquals("exhibition", chat.hintText)
+        chat.clearHint()
+        assertEquals("", chat.hintText)
+        chat.hint(HintLevel.Word, "unknown")
+        runCurrent()
+        assertNotNull(chat.error)
+        chat.closeHints()
+        assertNull(chat.error)
+    }
 }

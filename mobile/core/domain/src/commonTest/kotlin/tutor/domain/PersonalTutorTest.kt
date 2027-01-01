@@ -6,6 +6,12 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 
 class PersonalTutorTest {
+    @Test fun plainHintsAndTranslationsDoNotRequireJson() {
+        assertEquals("Yes, I did.", parsePersonalAnswer("Did you enjoy it?", "Yes, I did.").reply)
+        assertEquals("Привет!", parsePersonalAnswer("Hi", "Привет!").reply)
+        assertFailsWith<IllegalArgumentException> { parsePersonalAnswer("Hi", """{"reply":"broken""") }
+    }
+
     @Test fun narrowsSentenceReviewToActualChangedWord() {
         val fix = parseReview("Yesterday I go to the cinema", """{"corrections":[{
             "original":"Yesterday I go to the cinema","corrected":"Yesterday I went to the cinema.",

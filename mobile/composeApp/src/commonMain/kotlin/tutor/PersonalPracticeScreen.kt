@@ -399,7 +399,7 @@ private fun Chat(c: Conversation) {
                     if (!c.idle && !c.recording && c.phase != Phase.Speaking) Text(c.phase.label + "…", color = muted)
                 }
             }
-            c.error?.let { Text(it, color = mistakeRed, fontSize = 14.sp, lineHeight = 19.sp) }
+            if (!c.hintsOpen) c.error?.let { Text(it, color = mistakeRed, fontSize = 14.sp, lineHeight = 19.sp) }
             Composer(c)
         }
     }
@@ -574,7 +574,7 @@ private fun CallScreen(c: Conversation) {
                     fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
                 if (c.phase == Phase.Speaking) Text("Нажмите на маскота, чтобы перебить",
                     textAlign = TextAlign.Center, color = muted, fontSize = 14.sp)
-                c.error?.let { Text(it, color = mistakeRed, textAlign = TextAlign.Center) }
+                if (!c.hintsOpen) c.error?.let { Text(it, color = mistakeRed, textAlign = TextAlign.Center) }
             }
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                 @Composable fun control(icon: Symbol, label: String, on: Boolean, click: () -> Unit) {
@@ -620,7 +620,7 @@ private fun HintDialog(c: Conversation) {
                     }
                 }
                 if (selected == HintLevel.Word) {
-                    OutlinedTextField(word, { word = it.take(60) }, Modifier.fillMaxWidth(),
+                    OutlinedTextField(word, { word = it.take(60); c.clearHint() }, Modifier.fillMaxWidth(),
                         singleLine = true, enabled = c.idle, label = { Text("Слово по-русски") },
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White,
                             unfocusedTextColor = Color.White, focusedBorderColor = alienGreen,
